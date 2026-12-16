@@ -6,16 +6,13 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: true,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          mui: [
-            "@mui/material",
-            "@mui/icons-material",
-            "@emotion/react",
-            "@emotion/styled",
+        codeSplitting: {
+          groups: [
+            { name: "mui", test: /[\\/]node_modules[\\/](@mui|@emotion)[\\/]/ },
+            { name: "markdown", test: /[\\/]node_modules[\\/](marked)[\\/]/ },
           ],
-          markdown: ["marked"],
         },
       },
     },

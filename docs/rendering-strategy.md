@@ -1,6 +1,6 @@
 # Rendering Strategy
 
-sDB is a Vite + React application deployed to Cloudflare Pages. It is not a Next.js or React Server Components application, and it does not use `use client`.
+sDB is a Vite + React application deployed to Cloudflare Workers. It is not a Next.js or React Server Components application, and it does not use `use client`.
 
 The relevant boundary is:
 
@@ -50,4 +50,4 @@ If this frontend is migrated to a framework with Server Components later, split 
 
 ## Current Tradeoff
 
-The repository remains a Vite SPA to keep the Cloudflare Pages deployment simple. Build-time prerendering is used to cover the most important SSR benefits without changing the runtime architecture or breaking existing client-side behavior.
+The repository remains a Vite SPA to keep the Cloudflare Workers deployment simple. Build-time prerendering is used to cover the most important SSR benefits without changing the runtime architecture or breaking existing client-side behavior.

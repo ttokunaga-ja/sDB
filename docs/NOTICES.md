@@ -38,7 +38,7 @@ Recommended English notice:
 
 > Source: Ministry of Education, Culture, Sports, Science and Technology (MEXT) public materials. Processed by sDB. sDB is not an official MEXT service.
 
-The public Cloudflare Pages pages keep these notices in Markdown so they can be updated without touching React layout code:
+The public Cloudflare Workers pages keep these notices in Markdown so they can be updated without touching React layout code:
 
 - `content/ja/api.md`
 - `content/ja/notices.md`

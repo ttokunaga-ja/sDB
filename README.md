@@ -4,7 +4,7 @@ sDB is a public, source-only education institution search page and data-processi
 
 This repository intentionally does **not** include downloaded Excel/PDF files, raw source data, generated CSV files, database dumps, backend containers, API keys, or database import SQL. The public scope is limited to:
 
-- a Cloudflare Pages search app in `src/`
+- a Cloudflare Workers search app in `src/`
 - Python scripts that show how MEXT public materials can be downloaded and normalized locally
 - documentation for the API contract, data sources, processing steps, attribution, and disclaimer
 
@@ -12,7 +12,7 @@ The API server, database, API-key issuing service, and generated data are operat
 
 ## Search App
 
-The web app is built with React + MUI for Cloudflare Pages. The root route `/` contains only the education institution search form. Reference pages live on separate routes:
+The web app is built with React + MUI for Cloudflare Workers. The root route `/` contains only the education institution search form. Reference pages live on separate routes:
 
 - `/overview/`
 - `/api/`
@@ -43,23 +43,23 @@ When Firebase/AuthAPI variables are present, the search page also shows a Google
 - `VITE_FIREBASE_STORAGE_BUCKET` (optional)
 - `VITE_FIREBASE_MESSAGING_SENDER_ID` (optional)
 
-## Cloudflare Pages
+## Cloudflare Workers
 
-The production site is deployed to Cloudflare Pages by GitHub Actions with Wrangler Direct Upload, following the same deployment model as the portfolio repository.
+GitHub Actions deploys the tested Worker bundle from master. Run `gh workflow run deploy.yml --ref master` to redeploy.
 
-- Cloudflare Pages project: `sdb`
+- Cloudflare Workers project: `sdb`
 - Production branch: `master`
 - Build command: `npm run build`
 - Build output directory: `dist`
 - Custom domain: `sdb.takumi-tokunaga.com`
 - API origin used by the frontend build: `https://sdb.api.takumi-tokunaga.com`
 
-The GitHub Actions workflow requires these repository secrets:
+The GitHub Actions workflow requires these production environment secrets:
 
 - `CLOUDFLARE_ACCOUNT_ID`
 - `CLOUDFLARE_API_TOKEN`
 
-Because this repository deploys with Wrangler Direct Upload, Vite environment variables must be available when GitHub Actions runs `npm run build`. Add the Firebase/AuthAPI values as GitHub repository variables with the same names:
+Vite environment variables must be available when GitHub Actions runs `npm run build`. Add the Firebase/AuthAPI values as GitHub repository variables with the same names:
 
 - `VITE_AUTHAPI_URL`
 - `VITE_FIREBASE_API_KEY`
@@ -69,13 +69,13 @@ Because this repository deploys with Wrangler Direct Upload, Vite environment va
 - `VITE_FIREBASE_STORAGE_BUCKET` (optional)
 - `VITE_FIREBASE_MESSAGING_SENDER_ID` (optional)
 
-Setting only Cloudflare Pages environment variables is not enough for this direct-upload workflow, because Cloudflare receives the already-built `dist` directory.
+Setting only Cloudflare Workers environment variables is not enough for this direct-upload workflow, because Cloudflare receives the already-built `dist` directory.
 
-The build bundles Markdown from `content/ja/` into the React documentation routes. Cloudflare Pages should publish only the `dist` directory, not the repository root.
+The build bundles Markdown from `content/ja/` into the React documentation routes. Cloudflare Workers should publish only the `dist` directory, not the repository root.
 
 `npm run build` also prerenders the home, overview, API, notices, and legacy sources routes into static HTML so important headings, documentation text, and form labels are present before React starts.
 
-`public/_headers` and `public/_redirects` are copied into `dist/` by Vite. The redirect file allows direct access to `/overview/`, `/api/`, and `/notices/` on Cloudflare Pages. This repository does not include Cloudflare Pages Functions.
+`public/_headers` controls caching. Workers serves prerendered pages first and uses SPA fallback for navigation.
 
 ## Accessibility And Rendering Checks
 
@@ -112,7 +112,7 @@ Then run:
 npm run build
 ```
 
-Generated files under `dist/` are ignored by Git and recreated during local serving or Cloudflare Pages builds.
+Generated files under `dist/` are ignored by Git and recreated during local serving or Cloudflare Workers builds.
 
 ## Python Data Pipeline
 

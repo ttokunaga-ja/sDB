@@ -42,7 +42,7 @@ export function AdSlot() {
       }}
       data-ad-client={client}
       data-ad-slot={slot}
-      data-ad-format="horizontal"
+      data-ad-format="auto"
       data-full-width-responsive="true"
     />
   );

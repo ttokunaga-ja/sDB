@@ -1423,6 +1423,7 @@ function HomePage({ apiBase, locale }: { apiBase: string; locale: Locale }) {
           </Stack>
         </Paper>
       </Stack>
+      <AdSlot />
     </Container>
   );
 }
@@ -1677,7 +1678,6 @@ function DocPage({ page, locale }: { page: DocPageKey; locale: Locale }) {
             />
           ))}
         </Paper>
-        {page === "overview" && <AdSlot />}
       </Stack>
     </Container>
   );

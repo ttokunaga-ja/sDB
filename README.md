@@ -177,3 +177,7 @@ This project is not affiliated with, endorsed by, or operated by MEXT. The scrip
 - [Notices](docs/NOTICES.md)
 - [Web accessibility review](docs/accessibility.md)
 - [Rendering strategy](docs/rendering-strategy.md)
+
+## AdSense
+
+The manual display unit follows the overview. Leave the GitHub repository variable `VITE_ADSENSE_SLOT` unset to omit the slot and script. After site approval and consent configuration, set the issued ten-digit unit ID and redeploy.

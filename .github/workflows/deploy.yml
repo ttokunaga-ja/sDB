@@ -10,6 +10,7 @@ permissions:
   contents: read
 
 env:
+  VITE_ADSENSE_SLOT: ${{ vars.VITE_ADSENSE_SLOT }}
   VITE_EDUANIMA_DB_API_BASE_URL: https://sdb.api.takumi-tokunaga.com
   VITE_AUTHAPI_URL: ${{ vars.VITE_AUTHAPI_URL || 'https://auth.api.takumi-tokunaga.com' }}
   VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
@@ -34,6 +35,13 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - name: Allow manual AdSense units only when configured
+        if: vars.VITE_ADSENSE_SLOT != ''
+        run: |
+          [[ "$VITE_ADSENSE_SLOT" =~ ^[0-9]{10}$ ]]
+          sed -i -e 's|script-src |script-src https://pagead2.googlesyndication.com https://ep2.adtrafficquality.google |' \
+            -e 's|frame-src |frame-src https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://ep2.adtrafficquality.google |' \
+            public/_headers
       - run: npm run build
       - run: echo "$GITHUB_SHA" > dist/revision.txt
       - run: node_modules/.bin/cf deploy dist --dry-run
@@ -81,7 +89,7 @@ jobs:
           for _ in {1..12}; do
             if [ "$(curl -fsS --max-time 10 "$SITE/revision.txt?$GITHUB_SHA")" = "$GITHUB_SHA" ]; then
               for route in / /overview/ /api/ /notices/; do
-                curl -fsSL --max-time 15 "$SITE$route" -o page.html
+                curl -fsSL --retry 4 --retry-delay 3 --max-time 15 "$SITE$route" -o page.html
                 grep -qi '<html' page.html
               done
               exit 0

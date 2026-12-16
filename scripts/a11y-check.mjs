@@ -57,6 +57,20 @@ await withStaticPreview(async (baseUrl) => {
   try {
     for (const route of routes) {
       await page.goto(`${baseUrl}${route}`, { waitUntil: "networkidle" });
+      if (route === "/") {
+        const field = page.locator("#sdb-api-key");
+        if (await page.getByRole("alert").count())
+          throw new Error("Unexpected initial warning");
+        await page
+          .getByRole("link", { name: "APIキーを取得" })
+          .waitFor({ timeout: 3000 });
+        await field.fill("invalid");
+        await page.locator("#api-key-error").waitFor({ timeout: 3000 });
+        await field.clear();
+        await page
+          .locator("#api-key-error")
+          .waitFor({ state: "hidden", timeout: 3000 });
+      }
       const results = await new AxeBuilder({ page }).analyze();
       if (results.violations.length > 0) {
         failures.push({

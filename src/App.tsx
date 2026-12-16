@@ -1,3 +1,4 @@
+import { AdSlot } from "./AdSlot";
 import ArticleRoundedIcon from "@mui/icons-material/ArticleRounded";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
@@ -289,9 +290,7 @@ const UI_TEXT = {
     homeTitle: "教育機関検索",
     apiKeyLabel: "APIキー",
     apiKeyPlaceholder: "発行済み API キー",
-    apiKeyMissing: "APIキーが未入力です。",
-    apiKeyContact: "ポートフォリオのContactページ",
-    apiKeySuffix: "から取得してください。",
+    apiKeyContact: "APIキーを取得",
     apiKeyAuth: "Googleで認証",
     apiKeyAuthUnavailable: "この環境ではAPIキー取得を開始できません。",
     apiKeyInvalid:
@@ -342,9 +341,7 @@ const UI_TEXT = {
     homeTitle: "Institution Search",
     apiKeyLabel: "API Key",
     apiKeyPlaceholder: "Issued API key",
-    apiKeyMissing: "API key is not entered.",
-    apiKeyContact: "Portfolio Contact page",
-    apiKeySuffix: "to get your key.",
+    apiKeyContact: "Get an API key",
     apiKeyAuth: "Sign in with Google",
     apiKeyAuthUnavailable:
       "API key acquisition is not available in this environment.",
@@ -859,11 +856,8 @@ function HomePage({ apiBase, locale }: { apiBase: string; locale: Locale }) {
   );
   const hasApiKey = normalizedApiKey.length > 0;
   const apiKeyValid = isValidApiKey(normalizedApiKey);
-  const apiKeyDescriptionId = !hasApiKey
-    ? "api-key-missing"
-    : !apiKeyValid
-      ? "api-key-error"
-      : undefined;
+  const apiKeyDescriptionId =
+    hasApiKey && !apiKeyValid ? "api-key-error" : undefined;
   const facultyPlaceholder = school
     ? facultyLoading
       ? text.facultyLoading
@@ -1151,51 +1145,38 @@ function HomePage({ apiBase, locale }: { apiBase: string; locale: Locale }) {
             />
 
             {!hasApiKey ? (
-              <Alert
-                id="api-key-missing"
-                severity="warning"
-                icon={false}
-                sx={{ "& .MuiAlert-message": { width: "100%" } }}
-              >
-                <Stack spacing={1.5} alignItems="center">
-                  <Box sx={{ textAlign: "center" }}>
-                    {text.apiKeyMissing}{" "}
-                    <Link
-                      href={API_KEY_REQUEST_URL}
-                      target="_blank"
-                      rel="noreferrer"
-                      fontWeight={700}
+              <Stack spacing={1.5} alignItems="center">
+                <Link
+                  href={API_KEY_REQUEST_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  fontWeight={700}
+                >
+                  {text.apiKeyContact}
+                </Link>
+                {isAuthConfigured() && (
+                  <>
+                    {authError && (
+                      <Alert severity="error" sx={{ py: 0.5, width: "100%" }}>
+                        {authError}
+                      </Alert>
+                    )}
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      startIcon={<GoogleIcon />}
+                      disabled={authBusy}
+                      onClick={handleIssue}
+                      onFocus={prepareAuthPopup}
+                      onMouseEnter={prepareAuthPopup}
+                      onPointerDown={prepareAuthPopup}
+                      sx={{ alignSelf: "center" }}
                     >
-                      {text.apiKeyContact}
-                    </Link>
-                    {locale === "ja"
-                      ? text.apiKeySuffix
-                      : ` ${text.apiKeySuffix}`}
-                  </Box>
-                  {isAuthConfigured() && (
-                    <>
-                      {authError && (
-                        <Alert severity="error" sx={{ py: 0.5, width: "100%" }}>
-                          {authError}
-                        </Alert>
-                      )}
-                      <Button
-                        variant="outlined"
-                        size="small"
-                        startIcon={<GoogleIcon />}
-                        disabled={authBusy}
-                        onClick={handleIssue}
-                        onFocus={prepareAuthPopup}
-                        onMouseEnter={prepareAuthPopup}
-                        onPointerDown={prepareAuthPopup}
-                        sx={{ alignSelf: "center" }}
-                      >
-                        {text.apiKeyAuth}
-                      </Button>
-                    </>
-                  )}
-                </Stack>
-              </Alert>
+                      {text.apiKeyAuth}
+                    </Button>
+                  </>
+                )}
+              </Stack>
             ) : !apiKeyValid ? (
               <Alert id="api-key-error" severity="error">
                 {text.apiKeyInvalid}
@@ -1696,6 +1677,7 @@ function DocPage({ page, locale }: { page: DocPageKey; locale: Locale }) {
             />
           ))}
         </Paper>
+        {page === "overview" && <AdSlot />}
       </Stack>
     </Container>
   );

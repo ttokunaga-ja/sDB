@@ -34,7 +34,10 @@ export function AdSlot() {
       sx={{
         display: "block",
         mt: 6,
+        mx: "auto",
+        textAlign: "center",
         width: "100%",
+        "& iframe": { display: "block", mx: "auto" },
         '&[data-ad-status="unfilled"]': { display: "none !important" },
       }}
       data-ad-client={client}

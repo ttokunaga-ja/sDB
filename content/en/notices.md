@@ -23,3 +23,11 @@ Attribution for search results:
 ## Disclaimer
 
 sDB is not affiliated with, endorsed by, or operated by MEXT. Search results may contain parsing errors, stale information, spelling variations, or heuristic classifications. Always confirm important information against the latest official source.
+
+## Search data and API keys
+
+The search text and filters are sent to the sDB API to retrieve results. The search interface also sends the category and public ID of each selected institution, faculty, or department. Enter school names in the search field.
+
+The interface keeps the entered API key in memory while you use the form and sends it in request headers. Keep keys out of URLs and shared code examples. The search page does not load advertising scripts.
+
+See the operator’s [Privacy and Site Policy](https://takumi-tokunaga.com/en/privacy/) for additional information.

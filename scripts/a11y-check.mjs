@@ -53,6 +53,21 @@ await withStaticPreview(async (baseUrl) => {
   });
   const page = await context.newPage();
   const failures = [];
+  const adRequests = [];
+  context.on("request", (request) => {
+    if (
+      /googlesyndication|doubleclick|fundingchoices|adtrafficquality/.test(
+        request.url(),
+      )
+    )
+      adRequests.push(new URL(request.url()).hostname);
+  });
+  if (process.env.VITE_ADSENSE_SLOT) {
+    await context.route(
+      /googlesyndication|doubleclick|fundingchoices|adtrafficquality/,
+      (route) => route.abort(),
+    );
+  }
 
   try {
     for (const route of routes) {
@@ -81,6 +96,24 @@ await withStaticPreview(async (baseUrl) => {
     }
 
     await assertKeyboardBasics(page, baseUrl);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.getByRole("heading", { name: "同名の学校を見分ける" }).waitFor();
+    if (
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      )
+    )
+      throw new Error("Overview overflows at 320px");
+    if (process.env.VITE_ADSENSE_SLOT) {
+      await page.goto(baseUrl);
+      const slot = page.locator(
+        `ins[data-ad-slot="${process.env.VITE_ADSENSE_SLOT}"]`,
+      );
+      await slot.waitFor({ state: "attached" });
+      if (await slot.isVisible())
+        throw new Error("Inactive ad slot is visible");
+    }
+    if (adRequests.length) throw new Error("Unexpected advertising request");
   } finally {
     await context.close();
     await browser.close();

@@ -16,3 +16,13 @@ You can narrow candidates by institution type, prefecture, institution name, fac
 Search targets include universities, graduate schools, junior colleges, colleges of technology, high schools, and vocational schools.
 
 Search results may include information processed from public materials published by MEXT. For important decisions, always confirm the latest official source.
+
+## Distinguish schools with similar names
+
+A short name such as “Chuo High School” can match schools in different regions. Select High School and a prefecture before entering the name, then compare each candidate's name and location. If you are unsure about the spelling, search for the most distinctive part of the name.
+
+To find a university program, select the institution first, then choose a faculty or graduate school and a department. Subject areas and academic tracks are classifications derived from available sources. Check the institution’s admissions guide for the relevant year to confirm application categories and exam requirements.
+
+## When a result is missing
+
+Clear the prefecture or institution type filter and try a shorter institution name. If an institution appears without the department you need, check the institution’s official website. See [sources and notices](/notices/) for dataset coverage and processing details.

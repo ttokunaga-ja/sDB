@@ -180,4 +180,4 @@ This project is not affiliated with, endorsed by, or operated by MEXT. The scrip
 
 ## AdSense
 
-The manual display unit appears below the main school selection form on the home page. Leave the GitHub repository variable `VITE_ADSENSE_SLOT` unset to omit the slot and script. After site approval and consent configuration, set the issued ten-digit unit ID and redeploy.
+The repository variable `VITE_ADSENSE_SLOT` records the issued unit ID. A configured unit is kept hidden below the search form. The search page does not load advertising or consent scripts. Before serving ads, use a separate public document surface with no access to the API key or search form, confirm site approval, and verify consent controls there.

@@ -112,31 +112,34 @@ function docPage(doc) {
 </main>`);
 }
 
-function pageHtml(template, title, body) {
+function pageHtml(template, title, body, route = "/", summary = description) {
   return template
     .replace(/<html lang="[^"]*">/, '<html lang="ja">')
     .replace(/<title>.*?<\/title>/, `<title>${escapeHtml(title)}</title>`)
     .replace(
-      /<meta name="description" content="[^"]*" \/>/,
-      `<meta name="description" content="${escapeHtml(description)}" />`,
+      /<meta\s+name="description"\s+content="[^"]*"\s*\/>/,
+      `<meta name="description" content="${escapeHtml(summary)}" />`,
     )
     .replace(
-      /<meta property="og:title" content="[^"]*" \/>/,
+      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/>/,
       `<meta property="og:title" content="${escapeHtml(title)}" />`,
     )
     .replace(
-      /<meta property="og:description" content="[^"]*" \/>/,
-      `<meta property="og:description" content="${escapeHtml(description)}" />`,
+      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/>/,
+      `<meta property="og:description" content="${escapeHtml(summary)}" />`,
     )
     .replace(
-      /<meta name="twitter:title" content="[^"]*" \/>/,
+      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/>/,
       `<meta name="twitter:title" content="${escapeHtml(title)}" />`,
     )
     .replace(
-      /<meta name="twitter:description" content="[^"]*" \/>/,
-      `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
+      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/>/,
+      `<meta name="twitter:description" content="${escapeHtml(summary)}" />`,
     )
-    .replace("</head>", `${prerenderStyle()}</head>`)
+    .replace(
+      "</head>",
+      `<link rel="canonical" href="https://sdb.takumi-tokunaga.com${route}" />${prerenderStyle()}</head>`,
+    )
     .replace('<div id="root"></div>', `<div id="root">${body}</div>`);
 }
 
@@ -156,12 +159,18 @@ if (!fs.existsSync(templatePath)) {
 const template = fs.readFileSync(templatePath, "utf8");
 writeRoute("/", pageHtml(template, "sDB — 教育機関検索", home()));
 for (const doc of Object.values(docs)) {
-  const html = pageHtml(template, doc.title, docPage(doc));
+  const html = pageHtml(template, doc.title, docPage(doc), doc.route, doc.lead);
   writeRoute(doc.route, html);
 }
 writeRoute(
   "/sources/",
-  pageHtml(template, docs.notices.title, docPage(docs.notices)),
+  pageHtml(
+    template,
+    docs.notices.title,
+    docPage(docs.notices),
+    docs.notices.route,
+    docs.notices.lead,
+  ),
 );
 
 console.log("Prerendered 5 static route(s).");

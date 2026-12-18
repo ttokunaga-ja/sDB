@@ -1,8 +1,27 @@
+import assert from "node:assert/strict";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium } from "playwright";
 import { withStaticPreview } from "./test-server.mjs";
 
 const routes = ["/", "/overview/", "/api/", "/notices/"];
+
+const site = "https://sdb.takumi-tokunaga.com";
+async function checkMetadata(page, route) {
+  const url = site + route;
+  assert.equal(
+    await page.locator('link[rel="canonical"]').getAttribute("href"),
+    url,
+  );
+  assert.equal(
+    await page.locator('meta[property="og:url"]').getAttribute("content"),
+    url,
+  );
+  const schema = JSON.parse(
+    await page.locator('script[type="application/ld+json"]').textContent(),
+  );
+  assert.equal(schema.url, url);
+  assert.equal(schema.name, await page.title());
+}
 
 function summarizeViolations(violations) {
   return violations.map((violation) => ({
@@ -47,6 +66,13 @@ async function assertKeyboardBasics(page, baseUrl) {
 }
 
 await withStaticPreview(async (baseUrl) => {
+  const sitemap = await (await fetch(baseUrl + "/sitemap.xml")).text();
+  assert.deepEqual(
+    [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]),
+    routes.map((route) => site + route),
+  );
+  const robots = await (await fetch(baseUrl + "/robots.txt")).text();
+  assert.ok(robots.includes("Sitemap: " + site + "/sitemap.xml"));
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
@@ -70,6 +96,23 @@ await withStaticPreview(async (baseUrl) => {
   }
 
   try {
+    const staticPage = await browser.newPage({ javaScriptEnabled: false });
+    for (const route of [...routes, "/sources/"]) {
+      await staticPage.goto(baseUrl + route);
+      await checkMetadata(
+        staticPage,
+        route === "/sources/" ? "/notices/" : route,
+      );
+    }
+    await staticPage.close();
+    await page.goto(baseUrl + "/404.html");
+    await page.locator('main a[href="/"]').click({ timeout: 4000 });
+    await page.waitForURL(baseUrl + "/");
+    assert.equal(
+      await page.locator('meta[name="robots"]').getAttribute("content"),
+      "index,follow",
+    );
+    await checkMetadata(page, "/");
     for (const route of routes) {
       await page.goto(`${baseUrl}${route}`, { waitUntil: "networkidle" });
       if (route === "/") {
@@ -96,6 +139,7 @@ await withStaticPreview(async (baseUrl) => {
     }
 
     await assertKeyboardBasics(page, baseUrl);
+    await checkMetadata(page, "/overview/");
     await page.setViewportSize({ width: 320, height: 800 });
     await page.getByRole("heading", { name: "同名の学校を見分ける" }).waitFor();
     if (

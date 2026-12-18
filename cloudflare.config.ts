@@ -7,6 +7,6 @@ export default defineConfig({
     workersDev: false,
     previewUrls: false,
     triggers: [triggers.fetch({ pattern: "sdb.takumi-tokunaga.com/*" })],
-    assets: { notFoundHandling: "single-page-application" },
+    assets: { notFoundHandling: "404-page" },
   },
 });

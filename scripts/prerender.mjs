@@ -1,3 +1,4 @@
+import { site, metadata, searchDescription } from "../src/metadata.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,8 +32,6 @@ const docs = {
     markdown: fs.readFileSync(path.join(root, "content/ja/notices.md"), "utf8"),
   },
 };
-
-const description = "文部科学省公開資料を加工した教育機関検索ページ。";
 
 function escapeHtml(value) {
   return value // nosemgrep: javascript.audit.detect-replaceall-sanitization.detect-replaceall-sanitization
@@ -112,7 +111,15 @@ function docPage(doc) {
 </main>`);
 }
 
-function pageHtml(template, title, body, route = "/", summary = description) {
+function pageHtml(
+  template,
+  title,
+  body,
+  route = "/",
+  summary = searchDescription,
+) {
+  const schema = metadata(route, title, summary);
+  const json = JSON.stringify(schema).replaceAll("<", "\\u003c");
   return template
     .replace(/<html lang="[^"]*">/, '<html lang="ja">')
     .replace(/<title>.*?<\/title>/, `<title>${escapeHtml(title)}</title>`)
@@ -138,7 +145,13 @@ function pageHtml(template, title, body, route = "/", summary = description) {
     )
     .replace(
       "</head>",
-      `<link rel="canonical" href="https://sdb.takumi-tokunaga.com${route}" />${prerenderStyle()}</head>`,
+      `<link rel="canonical" href="${escapeHtml(schema.url)}" />
+<meta property="og:url" content="${escapeHtml(schema.url)}" />
+${prerenderStyle()}</head>`,
+    )
+    .replace(
+      "</head>",
+      () => '<script type="application/ld+json">' + json + "</script></head>",
     )
     .replace('<div id="root"></div>', `<div id="root">${body}</div>`);
 }
@@ -173,4 +186,28 @@ writeRoute(
   ),
 );
 
-console.log("Prerendered 5 static route(s).");
+const routes = ["/", ...Object.values(docs).map((doc) => doc.route)];
+fs.writeFileSync(
+  path.join(dist, "robots.txt"),
+  `User-agent: *
+Allow: /
+Sitemap: ${site}/sitemap.xml
+`,
+);
+fs.writeFileSync(
+  path.join(dist, "sitemap.xml"),
+  `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${routes.map((route) => `  <url><loc>${site}${route}</loc></url>`).join("\n")}
+</urlset>
+`,
+);
+fs.writeFileSync(
+  path.join(dist, "404.html"),
+  template
+    .replace('content="index,follow"', 'content="noindex"')
+    .replace(
+      /<title>.*?<\/title>/,
+      "<title>ページが見つかりません | sDB</title>",
+    ),
+);

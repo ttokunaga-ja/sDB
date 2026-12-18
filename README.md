@@ -75,7 +75,7 @@ The build bundles Markdown from `content/ja/` into the React documentation route
 
 `npm run build` also prerenders the home, overview, API, notices, and legacy sources routes into static HTML so important headings, documentation text, and form labels are present before React starts.
 
-`public/_headers` controls caching. Workers serves prerendered pages first and uses SPA fallback for navigation.
+`public/_headers` controls caching. Workers returns the prerendered routes and a 404 page for unknown paths. The build generates robots.txt and sitemap.xml from the canonical public routes. The /sources/ alias points to /notices/ and is excluded from the sitemap. Canonical, Open Graph and JSON-LD metadata follow client-side navigation.
 
 ## Accessibility And Rendering Checks
 

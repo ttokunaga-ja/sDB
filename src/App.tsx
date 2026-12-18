@@ -1,3 +1,4 @@
+import { metadata, searchDescription } from "./metadata";
 import { AdSlot } from "./AdSlot";
 import ArticleRoundedIcon from "@mui/icons-material/ArticleRounded";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
@@ -551,13 +552,49 @@ function App() {
   React.useEffect(() => {
     document.documentElement.lang = locale;
     document.title = text.titles[page];
+    if (page === "notFound") return;
+    const summary =
+      page === "home"
+        ? locale === "ja"
+          ? searchDescription
+          : "Search Japanese schools and universities by name and prefecture, then explore faculties and departments."
+        : DOC_PAGES[locale][page].lead;
+    const schema = metadata(
+      page === "home" ? "/" : `/${page}/`,
+      document.title,
+      summary,
+      locale,
+    );
+    document
+      .querySelector('link[rel="canonical"]')
+      ?.setAttribute("href", schema.url);
+    document
+      .querySelector('meta[property="og:url"]')
+      ?.setAttribute("content", schema.url);
+    for (const tag of document.querySelectorAll(
+      'meta[property="og:title"], meta[name="twitter:title"]',
+    ))
+      tag.setAttribute("content", schema.name);
+    for (const tag of document.querySelectorAll(
+      'meta[name="description"], meta[property="og:description"], meta[name="twitter:description"]',
+    ))
+      tag.setAttribute("content", summary);
+    const data = document.querySelector('script[type="application/ld+json"]');
+    if (data) data.textContent = JSON.stringify(schema);
   }, [locale, page, text]);
 
-  const navigate = React.useCallback((href: string) => {
-    window.history.pushState(null, "", href);
-    setPath(normalizePath(href));
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }, []);
+  const navigate = React.useCallback(
+    (href: string) => {
+      if (page === "notFound") {
+        window.location.assign(href);
+        return;
+      }
+      window.history.pushState(null, "", href);
+      setPath(normalizePath(href));
+      window.scrollTo({ top: 0, behavior: "instant" });
+    },
+    [page],
+  );
 
   return (
     <ThemeProvider theme={theme} defaultMode="system">

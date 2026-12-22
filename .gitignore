@@ -15,6 +15,7 @@ data/
 *.xls
 *.xlsm
 *.pdf
+*.sql
 
 # Local frontend/editor noise
 dist/

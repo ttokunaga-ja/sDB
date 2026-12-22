@@ -15,6 +15,8 @@ You can narrow candidates by institution type, prefecture, institution name, fac
 
 Search targets include universities, graduate schools, junior colleges, colleges of technology, high schools, and vocational schools.
 
+The search page shows the latest fiscal year in the dataset. Institutions, faculties, and departments of past fiscal years are available through the [API](/api/).
+
 Search results may include information processed from public materials published by MEXT. For important decisions, always confirm the latest official source.
 
 ## Distinguish schools with similar names

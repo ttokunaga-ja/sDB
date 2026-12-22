@@ -6,7 +6,7 @@ sDB is a public source-code repository. It must not include:
 
 - MEXT raw Excel, CSV, or PDF files
 - generated CSV outputs
-- database import files or dumps
+- database import SQL or dumps
 - service-account files, database URLs, or other secrets
 
 Only scripts, static web files, and documentation are intended for publication.
@@ -42,6 +42,8 @@ The public Cloudflare Workers pages keep these notices in Markdown so they can b
 
 - `content/ja/api.md`
 - `content/ja/notices.md`
+- `content/en/api.md`
+- `content/en/notices.md`
 
 ## Third-Party Rights
 

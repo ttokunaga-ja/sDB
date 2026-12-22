@@ -288,10 +288,14 @@ def source_is_in_scope(row: dict[str, str]) -> tuple[bool, str]:
     return False, "no_target_table_in_current_schema"
 
 
-def latest_year(rows: list[dict[str, str]]) -> int | None:
-    years = [parse_int(row.get("fiscal_year_ad")) for row in rows]
-    years = [year for year in years if year is not None]
-    return max(years) if years else None
+def latest_rows(rows: list[dict[str, str]]) -> list[dict[str, str]]:
+    """区分ごとの最新年度を選ぶ。公開時期は区分で異なり、全体の最新年では他区分が消える。"""
+    latest: dict[str, int] = {}
+    for row in rows:
+        year = parse_int(row["fiscal_year_ad"])
+        if year is not None:
+            latest[row["category"]] = max(year, latest.get(row["category"], year))
+    return [row for row in rows if parse_int(row["fiscal_year_ad"]) == latest.get(row["category"])]
 
 
 def add_unique(ordered: OrderedDict[str, Any], key: str, value: Any) -> Any:
@@ -726,7 +730,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input-manifest", type=Path, default=DEFAULT_INPUT_MANIFEST)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
-    parser.add_argument("--latest-only", action="store_true", default=True, help="Use only the latest fiscal year in the manifest. Default: true.")
+    parser.add_argument("--latest-only", action="store_true", default=True, help="Use the latest fiscal year of each category. Default: true.")
     parser.add_argument("--all-years", action="store_true", help="Process all fiscal years in the manifest.")
     parser.add_argument("--fiscal-year", type=int, default=None, help="Process one fiscal year. Accepts Reiwa year or western year.")
     parser.add_argument(
@@ -749,8 +753,7 @@ def main() -> int:
         else:
             manifest_rows = [row for row in manifest_rows if parse_int(row.get("fiscal_year_reiwa")) == args.fiscal_year]
     elif args.latest_only:
-        latest = latest_year(manifest_rows)
-        manifest_rows = [row for row in manifest_rows if parse_int(row.get("fiscal_year_ad")) == latest]
+        manifest_rows = latest_rows(manifest_rows)
 
     institutions: OrderedDict[str, InstitutionRow] = OrderedDict()
     faculties: OrderedDict[str, FacultyRow] = OrderedDict()

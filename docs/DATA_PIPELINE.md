@@ -57,15 +57,15 @@ make clean-data
 
 ## Scripts
 
-- `scripts/download_mext_excels.py`: discovers and downloads MEXT higher-education Excel files.
-- `scripts/download_mext_school_codes.py`: downloads MEXT school-code CSV files.
+- `scripts/download_mext_excels.py`: discovers and downloads MEXT higher-education Excel files. The latest fiscal year is chosen per category, current bytes are always downloaded, and SHA-256 hashes are recorded in `manifest.csv`.
+- `scripts/download_mext_school_codes.py`: downloads every part of one MEXT school-code release (`--status confirmed` by default, or `provisional`) and stops when a prefecture, school type, or part is missing or duplicated.
 - `scripts/build_mext_db_csv.py`: parses higher-education Excel files and creates normalized CSV outputs.
 - `scripts/build_high_school_db_csv.py`: parses school-code CSV files and creates high-school institution/faculty-shaped outputs.
 - `scripts/build_vocational_school_db_csv.py`: parses school-code CSV files for vocational-school-shaped outputs.
 - `scripts/merge_db_csv_dirs.py`: merges generated CSV directories.
 - `scripts/build_search_terms.py`: creates local search-term CSV outputs from generated CSV files.
 - `scripts/academic_field.py`: deterministic heuristic classification for academic field/track labels.
-- `scripts/mext_common.py`: shared row definitions, text normalization, and public ID generation.
+- `scripts/mext_common.py`: shared row definitions, school-code CSV parsing (CP932 and UTF-8 formats), text normalization, and public ID generation.
 
 ## Processing Content
 

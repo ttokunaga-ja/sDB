@@ -16,6 +16,7 @@ setup:
 
 check: frontend-build
 	$(PYTHON) -m py_compile scripts/*.py
+	$(PYTHON) -m unittest discover -s scripts -p 'test_*.py'
 
 frontend-build:
 	$(NPM) run build

@@ -4,13 +4,16 @@
 The source page links to yearly detail pages. Each detail page then links to
 Excel files for universities, junior colleges, colleges of technology, or
 school corporations. This script discovers those links, stores downloaded
-files under data/raw/mext_excels/files, and writes CSV/JSON manifests.
+files under data/raw/mext_excels/files, and writes a manifest with content hashes.
+Published files are corrected in place under the same name (and sometimes the same
+size), so every run downloads the current bytes instead of trusting existing files.
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import re
 import sys
@@ -20,7 +23,6 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Iterable
 from urllib.error import HTTPError, URLError
 from urllib.parse import unquote, urljoin, urlparse
 from urllib.request import Request, urlopen
@@ -60,6 +62,7 @@ class ExcelRecord:
     content_length: int | None
     last_modified: str | None
     bytes_written: int | None
+    sha256: str | None
     downloaded_at: str | None
     error: str | None
 
@@ -129,19 +132,6 @@ def fetch_text(url: str) -> str:
         except UnicodeDecodeError:
             continue
     return data.decode("utf-8", errors="replace")
-
-
-def head_metadata(url: str) -> tuple[int | None, dict[str, str]]:
-    last_error: Exception | None = None
-    for attempt in range(1, RETRY_COUNT + 1):
-        try:
-            with urlopen(request_url(url, method="HEAD"), timeout=REQUEST_TIMEOUT_SECONDS) as response:  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
-                return response.status, {key.lower(): value for key, value in response.headers.items()}
-        except (HTTPError, URLError, TimeoutError) as exc:
-            last_error = exc
-            if attempt < RETRY_COUNT:
-                time.sleep(RETRY_SLEEP_SECONDS * attempt)
-    raise RuntimeError(str(last_error))
 
 
 def parse_links(url: str) -> list[Link]:
@@ -259,6 +249,7 @@ def discover_excels(start_url: str, output_dir: Path) -> list[ExcelRecord]:
                     content_length=None,
                     last_modified=None,
                     bytes_written=None,
+                    sha256=None,
                     downloaded_at=None,
                     error=None,
                 )
@@ -266,54 +257,34 @@ def discover_excels(start_url: str, output_dir: Path) -> list[ExcelRecord]:
     return records
 
 
-def enrich_with_head(records: Iterable[ExcelRecord]) -> None:
+def latest_per_category(records: list[ExcelRecord]) -> list[ExcelRecord]:
+    """Categories are published at different times; pick each one's own latest year."""
+    latest: dict[str, int] = {}
     for record in records:
-        try:
-            status, headers = head_metadata(record.url)
-            record.http_status = status
-            record.content_type = headers.get("content-type")
-            record.content_length = content_length(headers)
-            record.last_modified = headers.get("last-modified")
-        except Exception as exc:  # noqa: BLE001
-            record.status = "head_failed"
-            record.error = str(exc)
+        latest[record.category] = max(record.fiscal_year_ad or 0, latest.get(record.category, 0))
+    return [record for record in records if record.fiscal_year_ad == latest[record.category]]
 
 
-def should_skip(record: ExcelRecord, force: bool) -> bool:
-    path = Path(record.output_path)
-    if force or not path.exists():
-        return False
-    if record.content_length is None:
-        return True
-    return path.stat().st_size == record.content_length
-
-
-def download_record(record: ExcelRecord, force: bool) -> None:
+def download_record(record: ExcelRecord) -> None:
     output_path = Path(record.output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-
-    if should_skip(record, force):
-        record.status = "skipped_existing"
-        record.bytes_written = output_path.stat().st_size
-        return
 
     temp_path = output_path.with_suffix(output_path.suffix + ".tmp")
     try:
         if temp_path.exists():
             temp_path.unlink()
         data, headers, status = fetch_bytes(record.url)
+        expected = content_length(headers)
+        if expected is not None and len(data) != expected:
+            raise RuntimeError(f"size mismatch: expected {expected}, got {len(data)}")
         temp_path.write_bytes(data)
-        bytes_written = temp_path.stat().st_size
-        if record.content_length is not None and bytes_written != record.content_length:
-            raise RuntimeError(
-                f"size mismatch: expected {record.content_length}, got {bytes_written}"
-            )
         temp_path.replace(output_path)
         record.http_status = status
-        record.content_type = headers.get("content-type", record.content_type)
-        record.content_length = content_length(headers) or record.content_length
-        record.last_modified = headers.get("last-modified", record.last_modified)
-        record.bytes_written = bytes_written
+        record.content_type = headers.get("content-type")
+        record.content_length = expected
+        record.last_modified = headers.get("last-modified")
+        record.bytes_written = len(data)
+        record.sha256 = hashlib.sha256(data).hexdigest()
         record.downloaded_at = now_utc()
         record.status = "downloaded"
         record.error = None
@@ -324,30 +295,20 @@ def download_record(record: ExcelRecord, force: bool) -> None:
         record.error = str(exc)
 
 
-def write_manifests(records: list[ExcelRecord], output_dir: Path) -> None:
+def write_manifest(records: list[ExcelRecord], output_dir: Path) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
-    csv_path = output_dir / "manifest.csv"
-    json_path = output_dir / "manifest.json"
-    fields = list(asdict(records[0]).keys()) if records else [field.name for field in ExcelRecord.__dataclass_fields__.values()]
-
-    with csv_path.open("w", newline="", encoding="utf-8") as file:
-        writer = csv.DictWriter(file, fieldnames=fields)
+    with (output_dir / "manifest.csv").open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=list(ExcelRecord.__dataclass_fields__))
         writer.writeheader()
-        for record in records:
-            writer.writerow(asdict(record))
-
-    with json_path.open("w", encoding="utf-8") as file:
-        json.dump([asdict(record) for record in records], file, ensure_ascii=False, indent=2)
-        file.write("\n")
+        writer.writerows(asdict(record) for record in records)
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--start-url", default=START_URL)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
-    parser.add_argument("--dry-run", action="store_true", help="Discover links and write manifests without downloading files.")
-    parser.add_argument("--force", action="store_true", help="Download files even when an existing file has the expected size.")
-    parser.add_argument("--latest-only", action="store_true", help="Only process the latest fiscal year discovered from the source page.")
+    parser.add_argument("--dry-run", action="store_true", help="Discover links and write the manifest without downloading files.")
+    parser.add_argument("--latest-only", action="store_true", help="Only process the latest fiscal year of each category.")
     parser.add_argument(
         "--fiscal-year",
         type=int,
@@ -356,8 +317,6 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--limit", type=int, default=None, help="Limit the number of Excel records processed.")
     parser.add_argument("--workers", type=int, default=4, help="Number of parallel download workers.")
-    parser.add_argument("--head", action="store_true", help="Run HEAD checks before downloading. Dry-run uses HEAD unless --skip-head is set.")
-    parser.add_argument("--skip-head", action="store_true", help="Skip HEAD checks.")
     return parser.parse_args()
 
 
@@ -365,8 +324,7 @@ def main() -> int:
     args = parse_args()
     records = discover_excels(args.start_url, args.output_dir)
     if args.latest_only and records:
-        latest_ad = max(record.fiscal_year_ad or 0 for record in records)
-        records = [record for record in records if record.fiscal_year_ad == latest_ad]
+        records = latest_per_category(records)
     if args.fiscal_year is not None:
         if args.fiscal_year >= 1900:
             records = [record for record in records if record.fiscal_year_ad == args.fiscal_year]
@@ -379,9 +337,6 @@ def main() -> int:
         print("No Excel links discovered.", file=sys.stderr)
         return 1
 
-    if not args.skip_head and (args.dry_run or args.head):
-        enrich_with_head(records)
-
     if not args.dry_run:
         worker_count = max(1, args.workers)
         if worker_count == 1:
@@ -390,7 +345,7 @@ def main() -> int:
                     f"[{number}/{len(records)}] start {record.category}/{record.fiscal_year_label}: {record.file_label}",
                     flush=True,
                 )
-                download_record(record, force=args.force)
+                download_record(record)
                 print(
                     f"[{number}/{len(records)}] {record.status} {record.category}/{record.fiscal_year_label}: {record.file_label}",
                     flush=True,
@@ -400,7 +355,7 @@ def main() -> int:
         else:
             print(f"Downloading {len(records)} files with {worker_count} workers.", flush=True)
             with ThreadPoolExecutor(max_workers=worker_count) as executor:
-                futures = {executor.submit(download_record, record, args.force): record for record in records}
+                futures = {executor.submit(download_record, record): record for record in records}
                 for number, future in enumerate(as_completed(futures), start=1):
                     record = futures[future]
                     future.result()
@@ -411,7 +366,7 @@ def main() -> int:
                     if record.status == "download_failed":
                         print(f"  ERROR: {record.error}", file=sys.stderr)
 
-    write_manifests(records, args.output_dir)
+    write_manifest(records, args.output_dir)
 
     failures = [record for record in records if record.status.endswith("_failed")]
     total_bytes = sum(record.bytes_written or 0 for record in records)
@@ -419,10 +374,9 @@ def main() -> int:
         json.dumps(
             {
                 "records": len(records),
-                "downloaded_or_existing_bytes": total_bytes,
+                "downloaded_bytes": total_bytes,
                 "failures": len(failures),
                 "manifest_csv": str(args.output_dir / "manifest.csv"),
-                "manifest_json": str(args.output_dir / "manifest.json"),
             },
             ensure_ascii=False,
             indent=2,

@@ -46,7 +46,7 @@ def build_institutions(input_dir: Path, include_branches: bool) -> tuple[list[In
     institutions: OrderedDict[str, InstitutionRow] = OrderedDict()
     setup_counts: Counter[str] = Counter()
 
-    for source_path, row in load_school_code_rows(input_dir):
+    for source, row in load_school_code_rows(input_dir, "k12"):
         if not row["学校種"].startswith(SCHOOL_KIND_PREFIX):
             continue
         if row["属性情報廃止年月日"]:
@@ -70,11 +70,11 @@ def build_institutions(input_dir: Path, include_branches: bool) -> tuple[list[In
             address=normalize_text(row["学校所在地"]),
             website_url="",
             deleted_at="",
-            source_fiscal_year_label="令和7年度",
-            source_fiscal_year_ad="2025",
+            source_fiscal_year_label=source.fiscal_year_label,
+            source_fiscal_year_ad=source.fiscal_year_ad,
             source_category="school_code",
-            source_file_label="令和7年5月1日時点 学校コード一覧",
-            source_workbook_path=str(source_path),
+            source_file_label=source.file_label,
+            source_workbook_path=str(source.path),
             source_sheet_name="",
             source_title=f"{row['学校種']} {display_name}",
             source_name_prefix="",

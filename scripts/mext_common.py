@@ -13,9 +13,12 @@ public_id は sha256 ベースの決定的 base62 (8桁)。namespace でテー�
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 REGION_CODE = "JP"
@@ -43,6 +46,79 @@ def public_id(namespace: str, natural_key: str) -> str:
     # to_base62(length=8) は下位 8 桁 (= number mod 62**8) しか使わないので、
     # 上位ビットの切り捨ては暗黙の剰余になる。明示の % は不要。
     return to_base62(int.from_bytes(digest[:8], "big"))
+
+
+def leading_code(value: str) -> str:
+    match = re.match(r"(\d+)", value)
+    return match.group(1) if match else ""
+
+
+SCHOOL_CODE_COLUMNS = (
+    "学校コード", "学校種", "都道府県番号", "設置区分", "本分校", "学校名", "学校所在地",
+    "属性情報廃止年月日", "移行後の学校コード",
+)
+
+
+def parse_school_code_csv(data: bytes, source: str) -> list[dict[str, str]]:
+    """学校コード CSV を読む。
+
+    令和7年までは CP932、令和8年からは UTF-8 BOM + タイトル行 + 改行入り列名で公開されて
+    いるため、ヘッダ行は位置ではなく「学校コード」列で特定し、列名の空白を除いて照合する。
+    """
+    text = data.decode("utf-8-sig" if data.startswith(b"\xef\xbb\xbf") else "cp932")
+    reader = csv.reader(io.StringIO(text, newline=""))
+    for row in reader:
+        header = [re.sub(r"\s+", "", name) for name in row]
+        if header and header[0] == "学校コード":
+            break
+    else:
+        raise RuntimeError(f"school-code header not found: {source}")
+    missing = [name for name in SCHOOL_CODE_COLUMNS if name not in header]
+    if missing:
+        raise RuntimeError(f"school-code columns missing in {source}: {missing}")
+    rows = []
+    for row in reader:
+        if not any(row):
+            continue
+        if len(row) != len(header):
+            raise RuntimeError(f"school-code column count mismatch in {source}: {row[:6]}")
+        rows.append(dict(zip(header, row)))
+    return rows
+
+
+@dataclass(frozen=True)
+class SchoolCodeSource:
+    path: Path
+    as_of: str
+    status: str
+
+    @property
+    def fiscal_year_ad(self) -> str:
+        return self.as_of[:4]
+
+    @property
+    def fiscal_year_label(self) -> str:
+        return f"令和{int(self.as_of[:4]) - 2018}年度"
+
+    @property
+    def file_label(self) -> str:
+        year, month, day = (int(part) for part in self.as_of.split("-"))
+        return f"令和{year - 2018}年{month}月{day}日時点 学校コード一覧"
+
+
+def load_school_code_rows(input_dir: Path, coverage: str) -> list[tuple[SchoolCodeSource, dict[str, str]]]:
+    """manifest に記録された分冊を記載順に読む (coverage: k12 | higher)。"""
+    rows: list[tuple[SchoolCodeSource, dict[str, str]]] = []
+    with (input_dir / "manifest.csv").open(encoding="utf-8", newline="") as file:
+        for item in csv.DictReader(file):
+            if item["coverage"] != coverage:
+                continue
+            source = SchoolCodeSource(Path(item["output_path"]), item["as_of"], item["status"])
+            data = source.path.read_bytes()
+            if hashlib.sha256(data).hexdigest() != item["sha256"]:
+                raise RuntimeError(f"checksum mismatch: {source.path}")
+            rows.extend((source, row) for row in parse_school_code_csv(data, item["output_path"]))
+    return rows
 
 
 @dataclass

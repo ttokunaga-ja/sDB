@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import re
 from collections import Counter, OrderedDict
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -22,6 +21,8 @@ from mext_common import (  # noqa: F401  (PREFECTURE_CODES と並ぶ再エクス
     DepartmentRow,
     FacultyRow,
     InstitutionRow,
+    leading_code,
+    load_school_code_rows,
     normalize_text,
     public_id,
 )
@@ -126,11 +127,6 @@ class FacultyCatalogRow:
     source: str
 
 
-def leading_code(value: str) -> str:
-    match = re.match(r"(\d+)", value)
-    return match.group(1) if match else ""
-
-
 def choose_faculty(name: str, mode: str) -> tuple[str, str, str]:
     if mode == "default":
         return "110", "普通科", "default_general_course"
@@ -140,25 +136,13 @@ def choose_faculty(name: str, mode: str) -> tuple[str, str, str]:
     return "110", "普通科", "default_general_course"
 
 
-def load_school_code_rows(input_dir: Path) -> list[tuple[Path, dict[str, str]]]:
-    rows: list[tuple[Path, dict[str, str]]] = []
-    for path in sorted(input_dir.glob("*.csv")):
-        if path.name == "manifest.csv":
-            continue
-        with path.open(encoding="cp932", newline="") as file:
-            reader = csv.DictReader(file)
-            for row in reader:
-                rows.append((path, row))
-    return rows
-
-
 def build_rows(input_dir: Path, include_branches: bool, faculty_mode: str) -> tuple[list[InstitutionRow], list[FacultyRow], list[DepartmentRow], Counter[str]]:
     institutions: OrderedDict[str, InstitutionRow] = OrderedDict()
     faculties: OrderedDict[str, FacultyRow] = OrderedDict()
     departments: list[DepartmentRow] = []
     faculty_counts: Counter[str] = Counter()
 
-    for source_path, row in load_school_code_rows(input_dir):
+    for source, row in load_school_code_rows(input_dir, "k12"):
         if not row["学校種"].startswith("D1"):
             continue
         if row["属性情報廃止年月日"]:
@@ -181,11 +165,11 @@ def build_rows(input_dir: Path, include_branches: bool, faculty_mode: str) -> tu
             address=normalize_text(row["学校所在地"]),
             website_url="",
             deleted_at="",
-            source_fiscal_year_label="令和7年度",
-            source_fiscal_year_ad="2025",
+            source_fiscal_year_label=source.fiscal_year_label,
+            source_fiscal_year_ad=source.fiscal_year_ad,
             source_category="school_code",
-            source_file_label="令和7年5月1日時点 学校コード一覧",
-            source_workbook_path=str(source_path),
+            source_file_label=source.file_label,
+            source_workbook_path=str(source.path),
             source_sheet_name="",
             source_title=f"{row['学校種']} {display_name}",
             source_name_prefix="",
@@ -208,10 +192,10 @@ def build_rows(input_dir: Path, include_branches: bool, faculty_mode: str) -> tu
             deleted_at="",
             source_section=f"high_school_department_code:{faculty_code}",
             source_row=0,
-            source_fiscal_year_label="令和7年度",
+            source_fiscal_year_label=source.fiscal_year_label,
             source_category="school_code_with_department_code_catalog",
             source_file_label="学校コード一覧 + 高等学校学科コード表",
-            source_workbook_path=str(source_path),
+            source_workbook_path=str(source.path),
             source_sheet_name="",
             name_source=faculty_source,
         )

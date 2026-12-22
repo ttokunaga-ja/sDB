@@ -101,6 +101,8 @@ Response:
 
 教育機関の詳細を取得します。`{publicId}` には `GET /v1/institutions` のレスポンスで返された `publicId` を指定します。
 
+廃止された教育機関は検索結果に出ませんが、以前に取得した `publicId` を指定すると `deletedAt` 付きで返ります。
+
 ```bash
 curl "https://sdb.api.takumi-tokunaga.com/v1/institutions/Qh1rOPTq" \
   -H "X-API-Key: $SDB_API_KEY" \

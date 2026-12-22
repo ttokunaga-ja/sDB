@@ -101,6 +101,8 @@ Response:
 
 Get one institution by public ID. Use a `publicId` returned by `GET /v1/institutions`.
 
+A closed institution no longer appears in search results, but its `publicId` still resolves here and the response includes `deletedAt`.
+
 ```bash
 curl "https://sdb.api.takumi-tokunaga.com/v1/institutions/Qh1rOPTq" \
   -H "X-API-Key: $SDB_API_KEY" \

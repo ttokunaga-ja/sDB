@@ -37,6 +37,7 @@ API keys are 68-character strings beginning with `tkp_`. If you do not have an A
 - For endpoints containing `{publicId}`, use a `publicId` returned by a preceding search or list response.
 - List endpoints use `limit` and `offset`.
 - `prefectureCode` uses values such as `JP-13`.
+- `year` selects a fiscal year; see [Fiscal Years](#fiscal-years). Without it, endpoints return the latest data.
 
 Example error:
 
@@ -53,8 +54,48 @@ Status code guide:
 - `401`: missing or invalid API key
 - `402`: daily credits are insufficient
 - `403`: API key is revoked or access is forbidden
-- `404`: requested `publicId` not found
+- `404`: requested `publicId` not found, or not published in the requested `year`
 - `500`: internal server error
+
+## Fiscal Years
+
+Institution, faculty, and department endpoints accept an optional `year` (four-digit fiscal year, for example `year=2022`). They then return names, locations, and parent-child relations as published for that year, and each item includes `fiscalYear`. Without `year`, they return the latest data. `GET /v1/suggest` always uses the latest data and rejects `year`.
+
+An institution keeps the same `publicId` when it is renamed, so one ID returns its name in each year:
+
+```bash
+curl "https://sdb.api.takumi-tokunaga.com/v1/institutions/OPBLU5oo?year=2022" \
+  -H "X-API-Key: $SDB_API_KEY" \
+  -H "Accept: application/json"
+```
+
+```json
+{
+  "publicId": "OPBLU5oo",
+  "name": "Nagoya Women’s University",
+  "displayName": "名古屋女子大学",
+  "institutionType": "university",
+  "prefectureCode": "JP-23",
+  "prefectureCodes": ["JP-23"],
+  "schoolCode": "F123310106639",
+  "fiscalYear": 2022
+}
+```
+
+Renames of faculties and departments are followed from fiscal year 2024 to 2025. A faculty or department renamed before that has a separate `publicId` for each name. An institution, faculty, or department that existed only in past years resolves only with `year`.
+
+### `GET /v1/fiscal-years`
+
+List the years that can be requested for each institution type. The range differs by type because MEXT publishes the sources separately.
+
+```json
+{
+  "items": [
+    { "institutionType": "high_school", "firstYear": 2020, "lastYear": 2025 },
+    { "institutionType": "university", "firstYear": 2021, "lastYear": 2025 }
+  ]
+}
+```
 
 ## Institutions
 
@@ -67,6 +108,8 @@ Query parameters:
 - `q`: search text
 - `type`: `university`, `graduate_school`, `junior_college`, `technical_college`, `technical_college_advanced`, `high_school`, or `vocational_school`
 - `prefectureCode`: prefecture code such as `JP-13`
+- `schoolCode`: official 13-character MEXT school code such as `F123310106639`. A university and its graduate school share one code
+- `year`: fiscal year. With `year`, `q` matches only the Japanese and English names of that year, not readings or abbreviations
 - `limit`: number of items to return
 - `offset`: pagination offset
 
@@ -101,7 +144,7 @@ Response:
 
 Get one institution by public ID. Use a `publicId` returned by `GET /v1/institutions`.
 
-A closed institution no longer appears in search results, but its `publicId` still resolves here and the response includes `deletedAt`.
+A closed institution no longer appears in search results, but its `publicId` still resolves here and the response includes `deletedAt`. The response also includes `schoolCode`, the official MEXT school code. Add `year` to get the institution as of that fiscal year.
 
 ```bash
 curl "https://sdb.api.takumi-tokunaga.com/v1/institutions/Qh1rOPTq" \
@@ -126,9 +169,12 @@ Response:
   "items": [
     {
       "publicId": "o4xNXqd4",
+      "institutionPublicId": "Qh1rOPTq",
       "name": "国際関係学部",
       "displayName": "国際関係学部",
-      "academicField": "social_sciences"
+      "academicField": "social_sciences",
+      "provenance": "official",
+      "presentationRole": "selectable"
     }
   ],
   "total": 16,
@@ -137,7 +183,13 @@ Response:
 }
 ```
 
+`provenance` is `official`, or `inferred` for high-school courses derived from the school name. `presentationRole` is `selectable`, or `wrapper` for a structural row (for example 本科 of a technical college) that only groups departments and should not be offered as a choice.
+
 ## Faculties
+
+### `GET /v1/faculties/{publicId}`
+
+Get one faculty by public ID. Closed faculties are returned with `deletedAt`. `year` is supported.
 
 ### `GET /v1/faculties/{publicId}/departments`
 
@@ -156,10 +208,13 @@ Response:
   "items": [
     {
       "publicId": "wcdVaYOl",
+      "facultyPublicId": "o4xNXqd4",
       "name": "アメリカン大学・立命館大学国際連携学科",
       "displayName": "アメリカン大学・立命館大学国際連携学科",
       "academicField": "social_sciences",
-      "academicTrack": "humanities"
+      "academicTrack": "humanities",
+      "provenance": "official",
+      "presentationRole": "selectable"
     }
   ],
   "total": 2,
@@ -167,6 +222,10 @@ Response:
   "offset": 0
 }
 ```
+
+### `GET /v1/departments/{publicId}`
+
+Get one department by public ID. Closed departments are returned with `deletedAt`. `year` is supported.
 
 ## Suggest
 
@@ -213,7 +272,7 @@ Body:
 }
 ```
 
-`type` is one of `institution`, `faculty`, or `department`. `publicId` is the ID of the selected entity.
+`type` is one of `institution`, `faculty`, or `department`. `publicId` is the ID of the selected entity. Rows whose `presentationRole` is not `selectable` return `404`.
 
 ## Source And Processing Notice
 

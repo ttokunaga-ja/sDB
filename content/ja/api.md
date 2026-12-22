@@ -37,6 +37,7 @@ API キーは `tkp_` で始まる 68 文字の文字列です。未発行の場�
 - `{publicId}` を含むエンドポイントでは、直前の検索や一覧レスポンスで返された `publicId` を指定します。
 - `limit` と `offset` によるページングを使用します。
 - `prefectureCode` は `JP-13` のような都道府県コードです。
+- `year` で年度を指定できます（「年度の指定」を参照）。省略すると最新のデータを返します。
 
 代表的なエラー:
 
@@ -53,8 +54,48 @@ HTTP ステータスの目安:
 - `401`: API キーが未指定または無効
 - `402`: 日次クレジット不足
 - `403`: API キーが失効済み、またはアクセス不可
-- `404`: 指定した `publicId` が存在しない
+- `404`: 指定した `publicId` が存在しない、または指定した `year` に公表されていない
 - `500`: サーバー内部エラー
+
+## 年度の指定
+
+教育機関・学部・学科の取得系エンドポイントは、任意の `year`（西暦 4 桁の年度。例: `year=2022`）を受け付けます。指定すると、その年度に公表された名称・所在地・親子関係を返し、各項目に `fiscalYear` が付きます。省略すると最新のデータを返します。`GET /v1/suggest` は常に最新のデータを使い、`year` を指定するとエラーになります。
+
+教育機関の `publicId` は改称しても変わらないため、同じ ID で各年度の名称を取得できます。
+
+```bash
+curl "https://sdb.api.takumi-tokunaga.com/v1/institutions/OPBLU5oo?year=2022" \
+  -H "X-API-Key: $SDB_API_KEY" \
+  -H "Accept: application/json"
+```
+
+```json
+{
+  "publicId": "OPBLU5oo",
+  "name": "Nagoya Women’s University",
+  "displayName": "名古屋女子大学",
+  "institutionType": "university",
+  "prefectureCode": "JP-23",
+  "prefectureCodes": ["JP-23"],
+  "schoolCode": "F123310106639",
+  "fiscalYear": 2022
+}
+```
+
+学部・学科の改称は 2024 年度から 2025 年度への変更を追跡しています。それより前に改称した学部・学科は、名称ごとに別の `publicId` になります。過去の年度にだけ存在した教育機関・学部・学科は、`year` を指定した場合にだけ取得できます。
+
+### `GET /v1/fiscal-years`
+
+学校種別ごとに、指定できる年度の範囲を返します。文部科学省の公表資料が種別で異なるため、範囲も種別ごとに異なります。
+
+```json
+{
+  "items": [
+    { "institutionType": "high_school", "firstYear": 2020, "lastYear": 2025 },
+    { "institutionType": "university", "firstYear": 2021, "lastYear": 2025 }
+  ]
+}
+```
 
 ## Institutions
 
@@ -67,6 +108,8 @@ Query parameters:
 - `q`: 検索文字列
 - `type`: `university`, `graduate_school`, `junior_college`, `technical_college`, `technical_college_advanced`, `high_school`, `vocational_school`
 - `prefectureCode`: `JP-13` などの都道府県コード
+- `schoolCode`: `F123310106639` のような文部科学省の学校コード（13 文字）。大学とその大学院は同じコードを共有します
+- `year`: 年度。指定時の `q` は、その年度の日本語名・英語名にだけ一致し、読みや略称には一致しません
 - `limit`: 取得件数
 - `offset`: ページング開始位置
 
@@ -101,7 +144,7 @@ Response:
 
 教育機関の詳細を取得します。`{publicId}` には `GET /v1/institutions` のレスポンスで返された `publicId` を指定します。
 
-廃止された教育機関は検索結果に出ませんが、以前に取得した `publicId` を指定すると `deletedAt` 付きで返ります。
+廃止された教育機関は検索結果に出ませんが、以前に取得した `publicId` を指定すると `deletedAt` 付きで返ります。レスポンスには文部科学省の学校コード `schoolCode` も含まれます。`year` を指定すると、その年度の内容を返します。
 
 ```bash
 curl "https://sdb.api.takumi-tokunaga.com/v1/institutions/Qh1rOPTq" \
@@ -126,9 +169,12 @@ Response:
   "items": [
     {
       "publicId": "o4xNXqd4",
+      "institutionPublicId": "Qh1rOPTq",
       "name": "国際関係学部",
       "displayName": "国際関係学部",
-      "academicField": "social_sciences"
+      "academicField": "social_sciences",
+      "provenance": "official",
+      "presentationRole": "selectable"
     }
   ],
   "total": 16,
@@ -137,7 +183,13 @@ Response:
 }
 ```
 
+`provenance` は `official`、または校名から推定した高校の学科を表す `inferred` です。`presentationRole` は `selectable`、または学科をまとめるだけの構造上の行（高等専門学校の「本科」など）を表す `wrapper` です。`wrapper` は選択肢として表示しないでください。
+
 ## Faculties
+
+### `GET /v1/faculties/{publicId}`
+
+学部・研究科を 1 件取得します。廃止された学部は `deletedAt` 付きで返ります。`year` を指定できます。
 
 ### `GET /v1/faculties/{publicId}/departments`
 
@@ -156,10 +208,13 @@ Response:
   "items": [
     {
       "publicId": "wcdVaYOl",
+      "facultyPublicId": "o4xNXqd4",
       "name": "アメリカン大学・立命館大学国際連携学科",
       "displayName": "アメリカン大学・立命館大学国際連携学科",
       "academicField": "social_sciences",
-      "academicTrack": "humanities"
+      "academicTrack": "humanities",
+      "provenance": "official",
+      "presentationRole": "selectable"
     }
   ],
   "total": 2,
@@ -167,6 +222,10 @@ Response:
   "offset": 0
 }
 ```
+
+### `GET /v1/departments/{publicId}`
+
+学科・専攻を 1 件取得します。廃止された学科は `deletedAt` 付きで返ります。`year` を指定できます。
 
 ## Suggest
 
@@ -213,7 +272,7 @@ Body:
 }
 ```
 
-`type` は `institution`, `faculty`, `department` のいずれかです。`publicId` には選択された対象の `publicId` を指定します。
+`type` は `institution`, `faculty`, `department` のいずれかです。`publicId` には選択された対象の `publicId` を指定します。`presentationRole` が `selectable` でない対象は `404` になります。
 
 ## 出典・加工内容・免責
 

@@ -1,203 +1,138 @@
 # sDB
 
-sDB is a public, source-only education institution search page and data-processing toolkit.
+sDB は、日本の教育機関（大学・短期大学・高等専門学校・高等学校・専修学校など）を検索するページと、その元になる文部科学省の公開資料を取得・CSV 変換するプログラムを公開するリポジトリです。
 
-This repository intentionally does **not** include downloaded Excel/PDF files, raw source data, generated CSV files, database dumps, backend containers, API keys, or database import SQL. The public scope is limited to:
+**公開しているのはプログラムと文書だけです。** 取得した Excel・CSV・PDF、生成した CSV、データベースのダンプや投入 SQL、API サーバー、API キーは含みません。
 
-- a Cloudflare Workers search app in `src/`, with its page text in `content/`
-- Python scripts in `scripts/` that download MEXT public materials and convert them to CSV locally, with their tests
-- documentation for the API contract, data sources, processing steps, attribution, and disclaimer
+- `src/`、`content/`: Cloudflare Workers で配信する検索画面と、各ページの本文
+- `scripts/`: 文部科学省の公開資料を手元に取得し、CSV へ変換する Python スクリプトとそのテスト
+- `docs/`: API、データ処理、出典表示などの文書
 
-The API server, database, API-key issuing service, and generated data are operated outside this repository.
+API サーバー、データベース、API キーの発行、生成済みデータは、このリポジトリの外で運用しています。
 
 ## API
 
-`https://sdb.api.takumi-tokunaga.com` serves institutions, faculties, and departments. An API key is required.
+`https://sdb.api.takumi-tokunaga.com` で教育機関・学部・学科の情報を提供しています。利用には API キーが必要です。
 
-- Without `year`, endpoints return the latest data. With `year` (for example `year=2022`), they return what was published for that fiscal year; `GET /v1/fiscal-years` lists the available range for each institution type.
-- Institutions can also be found by `schoolCode`, the official MEXT school code.
-- An institution keeps its `publicId` when it is renamed. Closed institutions, faculties, and departments still resolve by `publicId` and carry `deletedAt`.
+- `year` を省略すると最新のデータを、`year=2022` のように指定するとその年度に公表された内容を返します。指定できる年度は `GET /v1/fiscal-years` で学校種別ごとに確認できます。
+- 文部科学省の学校コード（`schoolCode`）でも教育機関を検索できます。
+- 教育機関の `publicId` は改称しても変わりません。廃止された教育機関・学部・学科も `publicId` を指定すれば `deletedAt` 付きで取得できます。
 
-The search app always uses the latest data. See the [API documentation](docs/API.md) for the full contract.
+検索画面は常に最新のデータを使います。詳しい仕様は [API ドキュメント](content/ja/api.md)（[英語版](docs/API.md)）を参照してください。
 
-## Search App
+## 検索画面
 
-The web app is built with React + MUI for Cloudflare Workers. The root route `/` contains only the education institution search form. Reference pages live on separate routes:
+React と MUI で作り、Cloudflare Workers で配信しています。`/` は検索フォームだけのページで、説明は次のページに分けています。
 
-- `/overview/`
-- `/api/`
-- `/notices/`
+- `/overview/`: 概要と使い方
+- `/api/`: API ドキュメント
+- `/notices/`: 出典と注意事項
 
-Serve the web app locally:
+手元で動かすには次を実行し、`http://localhost:5173` を開きます。接続先の API は常に `https://sdb.api.takumi-tokunaga.com` です。
 
 ```bash
 npm install
 make frontend-serve
 ```
 
-Open `http://localhost:5173`. The search app always calls `https://sdb.api.takumi-tokunaga.com`.
+検索するには、発行済みの API キーを画面に入力します。キーは `X-API-Key` ヘッダーで送信し、表示中のページのメモリにだけ保持します。ブラウザーの保存領域には書き込まず、ページを移動すると消えます。キーを持っていない場合は、[ポートフォリオの Contact ページ](https://takumi-tokunaga.com/contact/)から取得できます。
 
-Enter the issued API key in the search page. The key is sent as `X-API-Key` and is kept only in the current page state. It is not written to browser storage, and route changes clear the form state.
+### 環境変数
 
-If a user does not have an API key, the search page links to the portfolio Contact page:
-
-- [https://takumi-tokunaga.com/contact/](https://takumi-tokunaga.com/contact/)
-
-When Firebase/AuthAPI variables are present, the search page also shows a Google sign-in button that issues and fills an API key in the current page state. For local development, set these values in `.env.local`:
+Firebase と AuthAPI の変数を設定すると、Google ログインで API キーを発行して入力するボタンが表示されます。手元では `.env.local` に、本番のビルドでは同じ名前の GitHub リポジトリ変数に設定します。
 
 - `VITE_AUTHAPI_URL`
 - `VITE_FIREBASE_API_KEY`
 - `VITE_FIREBASE_AUTH_DOMAIN`
 - `VITE_FIREBASE_PROJECT_ID`
 - `VITE_FIREBASE_APP_ID`
-- `VITE_FIREBASE_STORAGE_BUCKET` (optional)
-- `VITE_FIREBASE_MESSAGING_SENDER_ID` (optional)
+- `VITE_FIREBASE_STORAGE_BUCKET`（任意）
+- `VITE_FIREBASE_MESSAGING_SENDER_ID`（任意）
 
-## Cloudflare Workers
+Cloudflare にはビルド済みの `dist` を送るため、Cloudflare Workers 側の環境変数だけを設定しても反映されません。
 
-GitHub Actions deploys the tested Worker bundle from master. Run `gh workflow run deploy.yml --ref master` to redeploy.
+### ページ本文の編集
 
-- Cloudflare Workers project: `sdb`
-- Production branch: `master`
-- Build command: `npm run build`
-- Build output directory: `dist`
-- Custom domain: `sdb.takumi-tokunaga.com`
-- API origin used by the frontend build: `https://sdb.api.takumi-tokunaga.com`
+説明ページの本文は Markdown で管理しています。編集後に `npm run build` を実行すると反映されます。
 
-The GitHub Actions workflow requires these production environment secrets:
+- `content/ja/overview.md`: 概要と使い方
+- `content/ja/api.md`: API ドキュメント
+- `content/ja/notices.md`: 出典、加工内容、規約リンク、免責事項
+- `content/en/`: 上記 3 ページの英語版
 
-- `CLOUDFLARE_ACCOUNT_ID`
-- `CLOUDFLARE_API_TOKEN`
+`docs/API.md` は、リポジトリで読むための英語の API ドキュメントです。`content/en/api.md` と内容を揃えてください。
 
-Vite environment variables must be available when GitHub Actions runs `npm run build`. Add the Firebase/AuthAPI values as GitHub repository variables with the same names:
+## データの取得と CSV 変換
 
-- `VITE_AUTHAPI_URL`
-- `VITE_FIREBASE_API_KEY`
-- `VITE_FIREBASE_AUTH_DOMAIN`
-- `VITE_FIREBASE_PROJECT_ID`
-- `VITE_FIREBASE_APP_ID`
-- `VITE_FIREBASE_STORAGE_BUCKET` (optional)
-- `VITE_FIREBASE_MESSAGING_SENDER_ID` (optional)
-
-Setting only Cloudflare Workers environment variables is not enough for this direct-upload workflow, because Cloudflare receives the already-built `dist` directory.
-
-The build bundles Markdown from `content/ja/` and `content/en/` into the React documentation routes. Cloudflare Workers should publish only the `dist` directory, not the repository root.
-
-`npm run build` also prerenders the home, overview, API, notices, and legacy sources routes into static HTML so important headings, documentation text, and form labels are present before React starts.
-
-`public/_headers` controls caching. Workers returns the prerendered routes and a 404 page for unknown paths. The build generates robots.txt and sitemap.xml from the canonical public routes. The /sources/ alias points to /notices/ and is excluded from the sitemap. Canonical, Open Graph and JSON-LD metadata follow client-side navigation.
-
-## Accessibility And Rendering Checks
-
-Run the frontend quality gates:
-
-```bash
-npm run lint
-npm run typecheck
-npm run test
-npm run build
-npm run lighthouse:a11y
-```
-
-`npm run test` runs the Playwright + axe accessibility check. The current accessibility and rendering policies are documented in:
-
-- [Web accessibility review](docs/accessibility.md)
-- [Rendering strategy](docs/rendering-strategy.md)
-
-There is no Next.js / React Server Components boundary in this repository, so there are no `use client` files. The active rendering boundary is static prerendered HTML plus client-side React for interactive search behavior.
-
-## Markdown Content
-
-The public documentation routes are sourced from Markdown, similar to the portfolio repository's Markdown-first content workflow.
-
-Edit these source files:
-
-- `content/ja/overview.md`: public overview and usage instructions
-- `content/ja/api.md`: public API documentation
-- `content/ja/notices.md`: source attribution, processing notice, MEXT terms links, and disclaimer
-- `content/en/`: the English versions of the same three pages
-
-`docs/API.md` is the API documentation for repository readers. Keep it in step with `content/en/api.md`.
-
-Then run:
-
-```bash
-npm run build
-```
-
-Generated files under `dist/` are ignored by Git and recreated during local serving or Cloudflare Workers builds.
-
-## Python Data Pipeline
-
-Install dependencies and activate the virtual environment. `make setup` also installs the npm packages:
+依存パッケージを導入し、仮想環境を有効にします。`make setup` は npm パッケージも導入します。
 
 ```bash
 make setup
 . .venv/bin/activate
 ```
 
-Fetch public MEXT source files locally:
+公開資料を取得し、CSV を生成します。
 
 ```bash
 make data-fetch
-```
-
-Generate local CSV outputs:
-
-```bash
 make data
 ```
 
-Build the frontend and run the pipeline tests, which use synthetic inputs and need no downloaded file:
+取得したファイルと生成した CSV はすべて `data/` に保存され、Git の対象になりません。`data/`、`*.csv`、`*.xlsx`、`*.xls`、`*.pdf`、`*.sql` はコミットしないでください。
+
+対象は、文部科学省が公開している次の資料の最新年度です。
+
+- 大学・短期大学・高等専門学校の一覧
+- 学校コード一覧
+- 高等学校の学科分類に関する資料
+
+スクリプトはこれらを教育機関・学部・学科の形に揃え、公開 ID、学問分野の推定、読み・ローマ字の検索語、都道府県の索引を付けます。改称は追跡しないため、生成される ID は sDB API の `publicId` と異なる場合があります。各スクリプトの役割と制約は[データ処理の文書](docs/DATA_PIPELINE.md)（英語）を参照してください。
+
+## 検証
 
 ```bash
-make check
+make check               # 画面のビルドと、データ処理のテスト（取得済みファイルは不要）
+npm run lint
+npm run typecheck
+npm run test             # Playwright と axe によるアクセシビリティ検査
+npm run lighthouse:a11y
 ```
 
-All downloaded files and generated CSV outputs are written under `data/`, which is gitignored. Do not commit `data/`, `*.csv`, `*.xlsx`, `*.xls`, `*.pdf`, or `*.sql`. See the [data pipeline documentation](docs/DATA_PIPELINE.md) for each script.
+方針は[アクセシビリティ](docs/accessibility.md)と[描画方式](docs/rendering-strategy.md)（いずれも英語）にまとめています。
 
-## Source And Processing Notice
+## デプロイ
 
-The data pipeline targets public materials published by the Ministry of Education, Culture, Sports, Science and Technology (MEXT), including:
+`master` へ push すると、GitHub Actions が検証とビルドを行い、Cloudflare Workers へ配信します。再配信は `gh workflow run deploy.yml --ref master` で行います。
 
-- MEXT university, junior college, and technical college lists
-- MEXT school-code CSV files
-- MEXT high-school department classification materials
+- Workers のプロジェクト: `sdb`
+- 公開先: `https://sdb.takumi-tokunaga.com`
+- 配信するディレクトリ: `dist`（`npm run build` で生成）
 
-The scripts normalize those materials into institution/faculty/department-shaped CSV files for local processing. They process the latest fiscal year of each category, and also generate deterministic public IDs, approximate academic-field labels, reading/romanization search terms, and prefecture indexes. These generated outputs are processed data and are not represented as official MEXT data.
+GitHub の `production` 環境に、次の Secret が必要です。
 
-Attribution example:
+- `CLOUDFLARE_ACCOUNT_ID`
+- `CLOUDFLARE_API_TOKEN`
 
-> Source: Ministry of Education, Culture, Sports, Science and Technology (MEXT) public materials. Processed by sDB.
+ビルド時に、各ページを静的な HTML として書き出し、公開ページの一覧から `robots.txt` と `sitemap.xml` を生成します。`/sources/` は `/notices/` の別名で、サイトマップには含めません。キャッシュは `public/_headers` で制御します。
 
-Japanese attribution example:
+### 広告
+
+リポジトリ変数 `VITE_ADSENSE_SLOT` に発行済みの広告ユニット ID を記録しています。設定しても検索フォームの下に非表示で置くだけで、検索画面では広告や同意管理のスクリプトを読み込みません。広告を配信する場合は、API キーや検索フォームに触れない別の公開ページを使い、サイトの承認と同意管理の動作を確認してください。
+
+## 出典と利用条件
+
+このリポジトリは、文部科学省の Excel・PDF・CSV も、それを加工した CSV も再配布しません。API を運用する場合や加工したデータを公開する場合は、出典と加工した旨を表示し、文部科学省の公式サービスや公式データと誤解されないようにしてください。
 
 > 出典: 文部科学省公開資料を加工して作成
 
-## Copyright And Terms
+文部科学省のウェブサイトの内容は、出典の記載や、編集・加工した旨の表示などの条件のもとで、複製・公衆送信・翻案や商用利用ができるとされています。利用前に最新の規約を確認してください。
 
-MEXT states that content published on the MEXT website can be used under its website terms, including reproduction, public transmission, translation/adaptation, and commercial use, subject to the stated conditions. The terms also require source attribution and a processing notice when edited or processed.
+- [文部科学省ウェブサイト利用規約](https://www.mext.go.jp/b_menu/1351168.htm)
+- [文部科学省ウェブサイト利用規約 別記](https://www.mext.go.jp/b_menu/1366610.htm)
+- [文部科学省 学校コード](https://www.mext.go.jp/b_menu/toukei/mext_01087.html)
 
-Relevant links:
+表示する文言の例は [Notices](docs/NOTICES.md)（英語）にあります。
 
-- [MEXT Website Terms of Use](https://www.mext.go.jp/b_menu/1351168.htm)
-- [MEXT Website Terms of Use Appendix](https://www.mext.go.jp/b_menu/1366610.htm)
-- [MEXT School Code](https://www.mext.go.jp/b_menu/toukei/mext_01087.html)
+## 免責事項
 
-This repository does not redistribute MEXT Excel/PDF/CSV files or generated CSV outputs. If you operate an API or publish processed data, display source attribution, describe the processing, and avoid presenting the result as an official MEXT service or official MEXT dataset.
-
-## Disclaimer
-
-This project is not affiliated with, endorsed by, or operated by MEXT. The scripts and web app are provided for technical reproducibility. The generated data may contain parsing errors, stale records, heuristic classifications, or differences from the latest official source. This repository does not provide legal advice; confirm applicable terms before redistributing source materials or processed datasets.
-
-## Reference
-
-- [API documentation](docs/API.md)
-- [Data pipeline documentation](docs/DATA_PIPELINE.md)
-- [Notices](docs/NOTICES.md)
-- [Web accessibility review](docs/accessibility.md)
-- [Rendering strategy](docs/rendering-strategy.md)
-
-## AdSense
-
-The repository variable `VITE_ADSENSE_SLOT` records the issued unit ID. A configured unit is kept hidden below the search form. The search page does not load advertising or consent scripts. Before serving ads, use a separate public document surface with no access to the API key or search form, confirm site approval, and verify consent controls there.
+sDB は文部科学省と提携・承認・運営の関係にありません。プログラムと検索画面は、処理を再現できるようにする目的で公開しています。生成されるデータには、解析の誤り、古い情報、推定による分類、最新の公式資料との差異が含まれる可能性があります。このリポジトリは法的助言を提供しません。

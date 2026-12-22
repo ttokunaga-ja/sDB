@@ -812,14 +812,16 @@ function Layout({
         anchor="left"
         open={isDrawerOpen}
         onClose={() => setDrawerOpen(false)}
-        PaperProps={{
-          sx: {
-            width: 300,
-            maxWidth: "84vw",
-            top: appBarHeight,
-            height: appBarHeight ? `calc(100% - ${appBarHeight}px)` : "100%",
-            borderTopRightRadius: 1,
-            borderBottomRightRadius: 1,
+        slotProps={{
+          paper: {
+            sx: {
+              width: 300,
+              maxWidth: "84vw",
+              top: appBarHeight,
+              height: appBarHeight ? `calc(100% - ${appBarHeight}px)` : "100%",
+              borderTopRightRadius: 1,
+              borderBottomRightRadius: 1,
+            },
           },
         }}
         sx={{ "& .MuiBackdrop-root": { top: appBarHeight } }}
@@ -1145,7 +1147,7 @@ function HomePage({ apiBase, locale }: { apiBase: string; locale: Locale }) {
 
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 } }}>
-      <Stack spacing={3} alignItems="center">
+      <Stack spacing={3} sx={{ alignItems: "center" }}>
         <Box sx={{ textAlign: "center" }}>
           <Typography id={PAGE_TITLE_ID} variant="h1">
             {text.homeTitle}
@@ -1164,14 +1166,17 @@ function HomePage({ apiBase, locale }: { apiBase: string; locale: Locale }) {
               type="password"
               name="sdb-api-access-key"
               autoComplete="off"
-              inputProps={{
-                autoComplete: "off",
-                autoCapitalize: "none",
-                spellCheck: false,
-                "aria-describedby": apiKeyDescriptionId,
-                "aria-invalid": hasApiKey && !apiKeyValid ? "true" : undefined,
-                "data-1p-ignore": "true",
-                "data-lpignore": "true",
+              slotProps={{
+                htmlInput: {
+                  autoComplete: "off",
+                  autoCapitalize: "none",
+                  spellCheck: false,
+                  "aria-describedby": apiKeyDescriptionId,
+                  "aria-invalid":
+                    hasApiKey && !apiKeyValid ? "true" : undefined,
+                  "data-1p-ignore": "true",
+                  "data-lpignore": "true",
+                },
               }}
               error={hasApiKey && !apiKeyValid}
               onChange={(event) =>
@@ -1182,12 +1187,12 @@ function HomePage({ apiBase, locale }: { apiBase: string; locale: Locale }) {
             />
 
             {!hasApiKey ? (
-              <Stack spacing={1.5} alignItems="center">
+              <Stack spacing={1.5} sx={{ alignItems: "center" }}>
                 <Link
                   href={API_KEY_REQUEST_URL}
                   target="_blank"
                   rel="noreferrer"
-                  fontWeight={700}
+                  sx={{ fontWeight: 700 }}
                 >
                   {text.apiKeyContact}
                 </Link>
@@ -1313,10 +1318,14 @@ function HomePage({ apiBase, locale }: { apiBase: string; locale: Locale }) {
                   sx={{ alignItems: "flex-start !important" }}
                 >
                   <Stack spacing={0.5}>
-                    <Typography variant="body2" fontWeight={700}>
+                    <Typography variant="body2" sx={{ fontWeight: 700 }}>
                       {option.displayName}
                     </Typography>
-                    <Stack direction="row" spacing={0.5} flexWrap="wrap">
+                    <Stack
+                      direction="row"
+                      spacing={0.5}
+                      sx={{ flexWrap: "wrap" }}
+                    >
                       {option.institutionType ? (
                         <Chip
                           size="small"
@@ -1532,7 +1541,7 @@ function SummaryRow({
     <Stack
       direction={{ xs: "column", sm: "row" }}
       spacing={1}
-      alignItems={{ xs: "flex-start", sm: "center" }}
+      sx={{ alignItems: { xs: "flex-start", sm: "center" } }}
     >
       <Typography
         variant="body2"
@@ -1541,7 +1550,7 @@ function SummaryRow({
       >
         {label}
       </Typography>
-      <Typography variant="body2" fontWeight={700}>
+      <Typography variant="body2" sx={{ fontWeight: 700 }}>
         {value}
       </Typography>
       {chips.map((chip) => (
@@ -1799,7 +1808,7 @@ function NotFoundPage({
   return (
     <Container maxWidth="md" sx={{ py: { xs: 4, md: 7 } }}>
       <Paper variant="outlined" sx={{ p: 3 }}>
-        <Stack spacing={2} alignItems="flex-start">
+        <Stack spacing={2} sx={{ alignItems: "flex-start" }}>
           <Typography id={PAGE_TITLE_ID} variant="h1">
             {text.notFoundTitle}
           </Typography>

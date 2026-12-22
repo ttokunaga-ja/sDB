@@ -39,6 +39,7 @@ from mext_common import (
 
 try:
     from openpyxl import load_workbook
+    from openpyxl.utils.escape import unescape
 except ModuleNotFoundError as exc:  # pragma: no cover - environment guard
     raise SystemExit(
         "openpyxl is required. Install it with `python3 -m pip install openpyxl` "
@@ -130,7 +131,8 @@ def cell(row: list[Any], one_based_index: int) -> str:
     index = one_based_index - 1
     if index >= len(row):
         return ""
-    return normalize_text(row[index])
+    # Excel は改行を _x000D_ のように符号化して保存することがある。
+    return normalize_text(unescape(str(row[index]))) if row[index] is not None else ""
 
 
 def parse_int(value: str | None) -> int | None:
@@ -225,6 +227,34 @@ def section_rows(rows: list[list[Any]], heading: str) -> list[tuple[int, list[An
             continue
         result.append((row_number, row))
         seen_data = True
+    return result
+
+
+def section_departments(rows: list[list[Any]], heading: str) -> list[tuple[int, str, str, str]]:
+    """学科・専攻の節を (Excel の行番号, 名称, 都道府県, 市区町村) で返す。
+
+    列の並びは節ごとに異なるため見出しから読む。D 列は学科の節ではコース名だが、短大の
+    専攻科では設置年月日、高専の専攻科では入学定員で、名称には含めない。
+    """
+    items = section_rows(rows, heading)
+    if not items:
+        return []
+    header = rows[find_section(rows, heading) + 1]
+    columns = {cell(header, number): number for number in range(1, len(header) + 1)}
+    if cell(header, 4) not in {"専攻", "コース等", "設置年月日", "入学定員"}:
+        raise RuntimeError(f"unknown column D in section {heading}: {cell(header, 4)!r}")
+    named = cell(header, 4) in {"専攻", "コース等"}
+
+    def optional(item: list[Any], name: str) -> str:
+        return cell(item, columns[name]) if name in columns else ""
+
+    result = []
+    for number, item in items:
+        # コース名の欄に書かれた「令和７年４月に改組（…）」のような注記は名称ではない。
+        detail = [part for part in cell(item, 4).split(" ") if "改組" not in part] if named else []
+        display = normalize_text(" ".join([cell(item, 2), *detail]))
+        if display:
+            result.append((number, display, optional(item, "都道府県"), optional(item, "市区町村")))
     return result
 
 
@@ -424,14 +454,6 @@ def add_department(
     return add_unique(departments, key, department)
 
 
-def department_display(primary: str, secondary: str) -> str:
-    primary = normalize_text(primary)
-    secondary = normalize_text(secondary)
-    if primary and secondary:
-        return f"{primary} {secondary}"
-    return primary or secondary
-
-
 def process_school_sheet(
     manifest_row: dict[str, str],
     worksheet: Any,
@@ -545,10 +567,7 @@ def process_school_sheet(
         )
         record_campuses(institution)
         synthetic = add_faculty(faculties, institution, manifest_row, worksheet.title, "短期大学", "学科", 0)
-        for row_number, item in section_rows(rows, "学科"):
-            display = department_display(cell(item, 2), cell(item, 4))
-            if not display:
-                continue
+        for row_number, display, prefecture, city in section_departments(rows, "学科"):
             add_department(
                 departments,
                 synthetic,
@@ -557,8 +576,8 @@ def process_school_sheet(
                 display,
                 "学科",
                 row_number,
-                cell(item, 7),
-                cell(item, 9),
+                prefecture,
+                city,
             )
         process_special_course(manifest_row, worksheet.title, rows, institution, faculties, departments)
         return
@@ -577,10 +596,7 @@ def process_school_sheet(
         )
         record_campuses(institution)
         synthetic = add_faculty(faculties, institution, manifest_row, worksheet.title, "本科", "学科", 0)
-        for row_number, item in section_rows(rows, "学科"):
-            display = department_display(cell(item, 2), cell(item, 4))
-            if not display:
-                continue
+        for row_number, display, prefecture, city in section_departments(rows, "学科"):
             add_department(
                 departments,
                 synthetic,
@@ -589,8 +605,8 @@ def process_school_sheet(
                 display,
                 "学科",
                 row_number,
-                "",
-                "",
+                prefecture,
+                city,
             )
         if section_rows(rows, "専攻科"):
             advanced = add_institution(
@@ -616,14 +632,11 @@ def process_special_course(
     faculties: OrderedDict[str, FacultyRow],
     departments: OrderedDict[str, DepartmentRow],
 ) -> None:
-    special_course_rows = section_rows(rows, "専攻科")
-    if not special_course_rows:
+    special_courses = section_departments(rows, "専攻科")
+    if not special_courses:
         return
     faculty = add_faculty(faculties, institution, manifest_row, sheet_name, "専攻科", "専攻科", 0)
-    for row_number, item in special_course_rows:
-        display = department_display(cell(item, 2), cell(item, 4))
-        if not display:
-            continue
+    for row_number, display, prefecture, city in special_courses:
         add_department(
             departments,
             faculty,
@@ -632,8 +645,8 @@ def process_special_course(
             display,
             "専攻科",
             row_number,
-            cell(item, 7),
-            cell(item, 9),
+            prefecture,
+            city,
         )
 
 

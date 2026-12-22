@@ -153,6 +153,24 @@ class ExcelSourceTest(unittest.TestCase):
         self.assertEqual([(r["category"], r["fiscal_year_ad"]) for r in mext_build.latest_rows(rows)],
                          [("university", "2026"), ("junior_college", "2025")])
 
+    def test_only_course_names_become_part_of_a_department_name(self) -> None:
+        def line(**cells: str) -> list[str | None]:
+            return [None if f"c{n}" not in cells else cells[f"c{n}"] for n in range(1, 12)]
+        rows = [
+            line(c2="学科"), line(c2="学科", c4="専攻", c7="都道府県", c9="市区町村"),
+            line(c2="生活学科_x000D_\n", c4="栄養専攻", c7="北海道", c9="旭川市"),
+            line(c2="電子学科", c4="令和７年４月に改組（2029年に廃止）", c7="北海道", c9="旭川市"),
+            line(c2="専攻科"), line(c2="専攻", c4="設置年月日", c5="都道府県", c7="市区町村"),
+            line(c2="保育専攻", c4="昭和54年4月1日", c5="北海道", c7="旭川市"),
+        ]
+        self.assertEqual([(name, prefecture, city) for section in ("学科", "専攻科")
+                          for _number, name, prefecture, city in mext_build.section_departments(rows, section)],
+                         [("生活学科 栄養専攻", "北海道", "旭川市"), ("電子学科", "北海道", "旭川市"), ("保育専攻", "北海道", "旭川市")])
+        kosen = [line(c2="専攻科"), line(c2="専攻", c4="入学定員", c5="修業年限"), line(c2="生産専攻", c4="8", c5="2")]
+        self.assertEqual([item[1:] for item in mext_build.section_departments(kosen, "専攻科")], [("生産専攻", "", "")])
+        with self.assertRaisesRegex(RuntimeError, "column D"):
+            mext_build.section_departments([kosen[0], line(c2="専攻", c4="備考"), kosen[2]], "専攻科")
+
 
 if __name__ == "__main__":
     unittest.main()

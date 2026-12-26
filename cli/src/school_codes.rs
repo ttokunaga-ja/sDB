@@ -1,6 +1,6 @@
 //! 学校コード一覧を読み、高校 (D1) と専修学校 (H1) の表と、対象の学校種の一覧を作る。
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use anyhow::{Context, Result, bail, ensure};
@@ -157,6 +157,51 @@ fn infer_faculty(school: &str) -> (&'static str, &'static str, &'static str) {
     (code, name, source)
 }
 
+/// 公開元で CP932 にない文字が「?」に置き換わった値か。元からの全角の「？」は含まない。
+fn is_damaged(value: &str) -> bool {
+    value.contains('?')
+}
+
+/// 「?」の位置だけが異なる、同じ学校の別の年度の値で直す。根拠がなければ公開されたままにする。
+fn restore(damaged: &mut String, others: &[String]) {
+    let matches = |other: &&String| {
+        other.chars().count() == damaged.chars().count()
+            && damaged.chars().zip(other.chars()).all(|(broken, intact)| broken == '?' || broken == intact)
+    };
+    if let Some(intact) = others.iter().find(matches) {
+        *damaged = intact.clone();
+    }
+}
+
+/// 各版は新しい順に参照し、最も新しい無傷の表記を採る。
+fn restore_damaged(releases: &mut [(&str, Vec<School>)]) {
+    let codes: BTreeSet<String> = releases
+        .iter()
+        .flat_map(|(_, schools)| schools)
+        .filter(|school| is_damaged(&school.name) || is_damaged(&school.address))
+        .map(|school| school.code.clone())
+        .collect();
+    let mut newest_first: Vec<&(&str, Vec<School>)> = releases.iter().collect();
+    newest_first.sort_by(|a, b| b.0.cmp(a.0));
+    let mut intact: BTreeMap<String, (Vec<String>, Vec<String>)> = BTreeMap::new();
+    for school in
+        newest_first.into_iter().flat_map(|(_, schools)| schools).filter(|school| codes.contains(&school.code))
+    {
+        let (names, addresses) = intact.entry(school.code.clone()).or_default();
+        names.extend((!is_damaged(&school.name)).then(|| school.name.clone()));
+        addresses.extend((!is_damaged(&school.address)).then(|| school.address.clone()));
+    }
+    for school in releases.iter_mut().flat_map(|(_, schools)| schools) {
+        let Some((names, addresses)) = intact.get(&school.code) else { continue };
+        if is_damaged(&school.name) {
+            restore(&mut school.name, names);
+        }
+        if is_damaged(&school.address) {
+            restore(&mut school.address, addresses);
+        }
+    }
+}
+
 fn high_school_faculty(school: &School, institution: &Institution) -> Faculty {
     let (code, name, name_source) = infer_faculty(&school.name);
     Faculty {
@@ -235,6 +280,10 @@ pub fn build(manifest: &Path) -> Result<Output> {
             parse(&data).with_context(|| source.output_path.clone())
         })
         .collect::<Result<_>>()?;
+    let mut releases: Vec<(&str, Vec<School>)> =
+        sources.iter().map(|source| source.as_of.as_str()).zip(parsed).collect();
+    restore_damaged(&mut releases);
+    let parsed: Vec<Vec<School>> = releases.into_iter().map(|(_, schools)| schools).collect();
 
     let k12: Vec<(&Source, &[School])> = sources
         .iter()
@@ -307,5 +356,27 @@ mod tests {
     fn faculty_is_marked_as_inferred_or_default() {
         assert_eq!(infer_faculty("総合工業高校"), ("900", "総合学科", "inferred_from_school_name"));
         assert_eq!(infer_faculty("県立第一高校"), ("110", "普通科", "default_general_course"));
+    }
+
+    #[test]
+    fn characters_lost_by_the_publisher_come_from_another_year_of_the_same_school() {
+        let read = |name: &str, address: &str| {
+            let text = format!(
+                "\u{feff}{}",
+                old_format(&format!("D1A,D1(高校),13(東京),3(私),1(本),{name},{address},,,,,\r\n"))
+            );
+            parse(text.as_bytes()).unwrap()
+        };
+        let mut releases = [
+            ("2024-05-01", read("麹町学園", "麹町３－８")),
+            ("2025-05-01", read("麴町学園", "別の住所")),
+            ("2026-05-01", read("?町学園", "麹町３?８")),
+            ("2027-05-01", read("?町女学園", "麹町")),
+        ];
+        restore_damaged(&mut releases);
+        let found: Vec<_> =
+            releases.iter().map(|(_, rows)| (rows[0].name.as_str(), rows[0].address.as_str())).collect();
+        assert_eq!(found[2], ("麴町学園", "麹町３－８"));
+        assert_eq!(found[3], ("?町女学園", "麹町"), "a renamed school is left as published");
     }
 }

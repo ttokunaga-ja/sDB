@@ -88,6 +88,7 @@ The pipeline performs these transformations:
 - extracts institution, faculty, and department-like records from public source materials
 - normalizes display names and language/region fields
 - derives deterministic public IDs from source values: the same input always gives the same ID
+- restores characters that MEXT published as `?` in school-code names and addresses, using the same school's text from another release when it differs only at those positions; otherwise the published text is kept
 - maps Japanese prefectures to `JP-xx` codes
 - classifies academic field and academic track with deterministic keyword rules
 - generates reading and romanization search terms with `pykakasi`

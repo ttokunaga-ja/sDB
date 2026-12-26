@@ -65,10 +65,13 @@ Cloudflare にはビルド済みの `dist` を送るため、Cloudflare Workers 
 
 ## データの取得と CSV 変換
 
-Rust で書いたコマンド `sdb` が、文部科学省の公開資料を取得して CSV に変換します。Rust の安定版があれば、次のように使えます。
+Rust で書いたコマンド `sdb` が、文部科学省の公開資料を取得して CSV に変換します。macOS・Linux（x64）・Windows（x64）用の実行ファイルを [Releases](https://github.com/ttokunaga-ja/sDB/releases) で配布しています。Rust の安定版があれば、ソースからも導入できます。
 
 ```bash
 cargo install --locked --git https://github.com/ttokunaga-ja/sDB sdb
+```
+
+```bash
 sdb fetch   # 公開資料を data/raw へ取得
 sdb build   # data/csv へ変換（通信なし）
 ```
@@ -106,6 +109,8 @@ npm run lighthouse:a11y
 ## デプロイ
 
 `master` へ push すると、GitHub Actions が検証とビルドを行い、Cloudflare Workers へ配信します。再配信は `gh workflow run deploy.yml --ref master` で行います。
+
+`sdb` コマンドは、`cli/Cargo.toml` の版と同じタグ（`v0.1.0` など）を push すると、実行ファイルを作って Releases に公開します。
 
 - Workers のプロジェクト: `sdb`
 - 公開先: `https://sdb.takumi-tokunaga.com`

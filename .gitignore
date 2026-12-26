@@ -1,6 +1,7 @@
 # Runtime/local files
 .DS_Store
 node_modules/
+__pycache__/
 
 # sDB is public source only. Do not commit downloaded or generated data.
 data/

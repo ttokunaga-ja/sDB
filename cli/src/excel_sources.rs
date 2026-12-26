@@ -129,8 +129,14 @@ fn discover(fetch: &Fetch, output_dir: &Path) -> Result<Vec<Record>> {
             let index = records.len() + 1;
             let label = normalize(&SIZE_NOTE.replace(&link.text, ""));
             let sequence = sequence(&label, stem);
-            let file = format!("{index:03}_{}_{stem}.{extension}", sequence.replace('-', "_"));
-            let path = output_dir.join("files").join(page.category).join(format!("r{:02}", page.reiwa)).join(file);
+            // manifest は OS によらず同じ内容にするため、区切りは常に「/」にする。
+            let output_path = format!(
+                "{}/files/{}/r{:02}/{index:03}_{}_{stem}.{extension}",
+                output_dir.display(),
+                page.category,
+                page.reiwa,
+                sequence.replace('-', "_")
+            );
             records.push(Record {
                 index,
                 category: page.category,
@@ -142,7 +148,7 @@ fn discover(fetch: &Fetch, output_dir: &Path) -> Result<Vec<Record>> {
                 file_label: label,
                 file_sequence: sequence,
                 url: link.url.to_string(),
-                output_path: path.to_str().context("output path is not UTF-8")?.into(),
+                output_path,
                 ..Default::default()
             });
         }

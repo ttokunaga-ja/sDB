@@ -157,14 +157,14 @@ pub fn download(fetch: &Fetch, output_dir: &Path, status: Status) -> Result<()> 
             }
             let name = url.path_segments().and_then(|mut segments| segments.next_back()).unwrap_or_default();
             let status = if release.status == Status::Confirmed { "confirmed" } else { "provisional" };
-            let path = output_dir.join(format!("{}_{status}_{name}", release.as_of));
+            let output_path = format!("{}/{}_{status}_{name}", output_dir.display(), release.as_of);
             files.push((
                 Record {
                     as_of: release.as_of.clone(),
                     status: release.status,
                     coverage,
                     source_url: url.to_string(),
-                    output_path: path.to_str().context("output path is not UTF-8")?.into(),
+                    output_path,
                     sha256: sha256_hex(&body),
                     bytes_written: body.len(),
                     downloaded_at: now(),

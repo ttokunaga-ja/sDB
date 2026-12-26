@@ -38,7 +38,7 @@ make data-fetch   # sdb fetch: download the source files to data/raw
 make data         # sdb build: write data/csv
 ```
 
-Install the tool to run it from any directory. It reads and writes `data/` in the current directory:
+Prebuilt binaries for macOS, Linux (x64), and Windows (x64) are on the [releases page](https://github.com/ttokunaga-ja/sDB/releases). You can also install the tool from source to run it from any directory. It reads and writes `data/` in the current directory:
 
 ```bash
 cargo install --locked --git https://github.com/ttokunaga-ja/sDB sdb

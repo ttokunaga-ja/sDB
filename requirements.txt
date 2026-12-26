@@ -1,2 +1,0 @@
-# 検索用語 (読み/ローマ字) の決定的生成に使用 (scripts/build_search_terms.py)。外部API非依存。
-pykakasi==2.3.0

@@ -31,13 +31,11 @@ Important links:
 
 ## Commands
 
-The `sdb` command-line tool (Rust, in `cli/`) downloads the source files and converts them to CSV. It needs a recent stable Rust toolchain; the reading and romanization step also needs Python.
+The `sdb` command-line tool (Rust, in `cli/`) downloads the source files and converts them to CSV. It needs a recent stable Rust toolchain.
 
 ```bash
-make setup
-. .venv/bin/activate
 make data-fetch   # sdb fetch: download the source files to data/raw
-make data         # sdb build, then the search terms: write data/csv
+make data         # sdb build: write data/csv
 ```
 
 Install the tool to run it from any directory. It reads and writes `data/` in the current directory:
@@ -66,7 +64,6 @@ Run the tests (no downloaded file is needed) with `make check`, and remove all d
 | `history/*.csv`                                        | One row per institution, faculty, or department and downloaded fiscal year                                                                                              |
 | `school_codes.csv`                                     | High schools, vocational schools, universities, junior colleges, and technical colleges in every downloaded school-code release, with closure dates and successor codes |
 | `excluded_sources.csv`                                 | Downloaded lists that are not converted, with the reason                                                                                                                |
-| `*_terms.csv`                                          | Search terms written by `scripts/build_search_terms.py`                                                                                                                 |
 
 A row whose `name_source` is `presentation_wrapper` is a level added to group departments (such as `本科`), not a faculty named in the source. High-school rows are marked `inferred_from_school_name` or `default_general_course`.
 
@@ -79,7 +76,6 @@ Files are parsed in parallel and joined in manifest order, so the same input alw
 - `cli/src/school_codes.rs`: school-code CSV files in the CP932 and UTF-8 formats
 - `cli/src/academic_field.rs`: keyword rules for academic field and track
 - `cli/src/model.rs`, `history.rs`: CSV columns, public IDs, and yearly rows
-- `scripts/build_search_terms.py`: readings and romanization
 
 ## Processing Content
 
@@ -91,10 +87,9 @@ The pipeline performs these transformations:
 - restores characters that MEXT published as `?` in school-code names and addresses, using the same school's text from another release when it differs only at those positions; otherwise the published text is kept
 - maps Japanese prefectures to `JP-xx` codes
 - classifies academic field and academic track with deterministic keyword rules
-- generates reading and romanization search terms with `pykakasi`
 - builds prefecture indexes for search filtering
 
-The tool does not follow renames. A generated `public_id` therefore changes when a name it is derived from changes. The sDB service uses this tool for everything up to the CSV files, then maps the rows to permanent IDs and loads them into its database outside this repository, so its `publicId` can differ from the generated one. `school_codes.csv` is the official evidence for following an institution across renames.
+The tool does not follow renames. A generated `public_id` therefore changes when a name it is derived from changes. The sDB service uses this tool for everything up to the CSV files, then maps the rows to permanent IDs, adds readings and romanization for search, and loads them into its database outside this repository, so its `publicId` can differ from the generated one. `school_codes.csv` is the official evidence for following an institution across renames.
 
 High-school department data has a source limitation: the MEXT school-code CSV contains school names and addresses, but not school-specific department offerings. The tool therefore uses MEXT department classification materials as a catalog and defaults or heuristically infers faculty-like labels from school names. This is processed data, not proof of school-specific department offerings.
 

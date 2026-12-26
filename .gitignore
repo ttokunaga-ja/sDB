@@ -1,11 +1,6 @@
 # Runtime/local files
 .DS_Store
-.venv/
 node_modules/
-__pycache__/
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
 
 # sDB is public source only. Do not commit downloaded or generated data.
 data/
@@ -50,10 +45,6 @@ application_default_credentials.json
 /.claude/settings.local.json
 /.claude/worktrees/
 /.claude/.cc-writes/
-
-# Python environments and caches
-*.py[cod]
-venv/
 
 # Node tooling caches
 .pnpm-store/

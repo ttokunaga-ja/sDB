@@ -91,7 +91,7 @@ curl "https://sdb.api.takumi-tokunaga.com/v1/institutions/OPBLU5oo?year=2022" \
 ```json
 {
   "items": [
-    { "institutionType": "high_school", "firstYear": 2020, "lastYear": 2025 },
+    { "institutionType": "high_school", "firstYear": 2020, "lastYear": 2026 },
     { "institutionType": "university", "firstYear": 2021, "lastYear": 2025 }
   ]
 }

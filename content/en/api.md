@@ -91,7 +91,7 @@ List the years that can be requested for each institution type. The range differ
 ```json
 {
   "items": [
-    { "institutionType": "high_school", "firstYear": 2020, "lastYear": 2025 },
+    { "institutionType": "high_school", "firstYear": 2020, "lastYear": 2026 },
     { "institutionType": "university", "firstYear": 2021, "lastYear": 2025 }
   ]
 }

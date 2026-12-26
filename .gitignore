@@ -17,6 +17,9 @@ data/
 *.pdf
 *.sql
 
+# Rust build output
+/cli/target/
+
 # Local frontend/editor noise
 dist/
 frontend/

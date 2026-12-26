@@ -5,10 +5,11 @@ sDB は、日本の教育機関（大学・短期大学・高等専門学校・�
 **公開しているのはプログラムと文書だけです。** 取得した Excel・CSV・PDF、生成した CSV、データベースのダンプや投入 SQL、API サーバー、API キーは含みません。
 
 - `src/`、`content/`: Cloudflare Workers で配信する検索画面と、各ページの本文
-- `scripts/`: 文部科学省の公開資料を手元に取得し、CSV へ変換する Python スクリプトとそのテスト
+- `cli/`: 文部科学省の公開資料を取得し、CSV へ変換するコマンド `sdb`（Rust）
+- `scripts/`: CSV から読み・ローマ字の検索用語を作る Python スクリプトと、画面のビルド・検査用スクリプト
 - `docs/`: API、データ処理、出典表示などの文書
 
-API サーバー、データベース、API キーの発行、生成済みデータは、このリポジトリの外で運用しています。
+sDB の API が返すデータも、取得から CSV への変換まではこの `sdb` で処理しています。その後の恒久 ID との照合、データベースへの反映、API サーバー、API キーの発行は、このリポジトリの外で運用しています。
 
 ## API
 
@@ -64,34 +65,43 @@ Cloudflare にはビルド済みの `dist` を送るため、Cloudflare Workers 
 
 ## データの取得と CSV 変換
 
-依存パッケージを導入し、仮想環境を有効にします。`make setup` は npm パッケージも導入します。
+Rust で書いたコマンド `sdb` が、文部科学省の公開資料を取得して CSV に変換します。Rust の安定版があれば、次のように使えます。
+
+```bash
+cargo install --locked --git https://github.com/ttokunaga-ja/sDB sdb
+sdb fetch   # 公開資料を data/raw へ取得
+sdb build   # data/csv へ変換（通信なし）
+```
+
+- `sdb fetch --all-years`: 大学などの一覧を、最新年度だけでなく公開中の全年度分取得します。
+- `sdb fetch --status provisional`: 学校コード一覧の確定版の代わりに、最新の暫定版を使います。
+
+入出力はどちらも、実行したディレクトリの `data/` です。`data/csv/` には次のファイルができます。
+
+- `institutions.csv` / `faculties.csv` / `departments.csv`: 学校種別ごとの最新年度の教育機関・学部・学科
+- `institution_prefectures.csv`: 教育機関の拠点がある都道府県
+- `history/`: 取得した全年度の教育機関・学部・学科
+- `school_codes.csv`: 各時点の学校コード、廃止年月日、移行先
+
+対象は、文部科学省が公開している大学・短期大学・高等専門学校の一覧と、学校コード一覧（高等学校・専修学校など）です。高等学校の学科は資料に含まれないため、学校名から推定しています。学問分野も名称からの推定です。
+
+検索用の読み・ローマ字も作るには、リポジトリを取得して Python の仮想環境で実行します。`make setup` は npm パッケージも導入します。
 
 ```bash
 make setup
 . .venv/bin/activate
+make data-fetch   # sdb fetch
+make data         # sdb build と検索用語の生成
 ```
 
-公開資料を取得し、CSV を生成します。
+取得したファイルと生成した CSV は Git の対象になりません。`data/`、`*.csv`、`*.xlsx`、`*.xls`、`*.pdf`、`*.sql` はコミットしないでください。
 
-```bash
-make data-fetch
-make data
-```
-
-取得したファイルと生成した CSV はすべて `data/` に保存され、Git の対象になりません。`data/`、`*.csv`、`*.xlsx`、`*.xls`、`*.pdf`、`*.sql` はコミットしないでください。
-
-対象は、文部科学省が公開している次の資料の最新年度です。
-
-- 大学・短期大学・高等専門学校の一覧
-- 学校コード一覧
-- 高等学校の学科分類に関する資料
-
-スクリプトはこれらを教育機関・学部・学科の形に揃え、公開 ID、学問分野の推定、読み・ローマ字の検索語、都道府県の索引を付けます。改称は追跡しないため、生成される ID は sDB API の `publicId` と異なる場合があります。各スクリプトの役割と制約は[データ処理の文書](docs/DATA_PIPELINE.md)（英語）を参照してください。
+`sdb` は改称を追跡しないため、生成される `public_id` は sDB API の `publicId` と異なる場合があります。出力の詳細と制約は[データ処理の文書](docs/DATA_PIPELINE.md)（英語）を参照してください。
 
 ## 検証
 
 ```bash
-make check               # 画面のビルドと、データ処理のテスト（取得済みファイルは不要）
+make check               # 画面のビルドと、データ処理の検査・テスト（取得済みファイルは不要）
 npm run lint
 npm run typecheck
 npm run test             # Playwright と axe によるアクセシビリティ検査

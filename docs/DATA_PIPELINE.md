@@ -31,49 +31,55 @@ Important links:
 
 ## Commands
 
-Install dependencies:
+The `sdb` command-line tool (Rust, in `cli/`) downloads the source files and converts them to CSV. It needs a recent stable Rust toolchain; the reading and romanization step also needs Python.
 
 ```bash
 make setup
 . .venv/bin/activate
+make data-fetch   # sdb fetch: download the source files to data/raw
+make data         # sdb build, then the search terms: write data/csv
 ```
 
-Download source files locally:
+Install the tool to run it from any directory. It reads and writes `data/` in the current directory:
 
 ```bash
-make data-fetch
+cargo install --locked --git https://github.com/ttokunaga-ja/sDB sdb
+sdb fetch
+sdb build
 ```
 
-Generate local CSV outputs:
+- `sdb fetch` downloads the latest fiscal year of each higher-education list and every published confirmed school-code release.
+  - `--all-years` downloads every published year of the higher-education lists, which extends the history.
+  - `--status provisional` uses the latest provisional school-code release instead of the confirmed one.
+- `sdb build` converts the downloaded files. It does not access the network.
 
-```bash
-make data
-```
+Files are always downloaded again, because MEXT corrects published files under the same name. SHA-256 hashes are recorded in each `manifest.csv`. A download that fails, or a release with a missing prefecture, school type, or part, stops the run before that source's files are replaced.
 
-Build the frontend and run the pipeline tests (no downloaded file is needed):
+Run the tests (no downloaded file is needed) with `make check`, and remove all downloaded and generated data with `make clean-data`.
 
-```bash
-make check
-```
+## Output
 
-Remove all downloaded/generated local data:
+| File in `data/csv/`                                    | Content                                                                                                                                                                 |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `institutions.csv`, `faculties.csv`, `departments.csv` | The latest fiscal year of each kind of school                                                                                                                           |
+| `institution_prefectures.csv`                          | Every prefecture in which an institution has a campus                                                                                                                   |
+| `history/*.csv`                                        | One row per institution, faculty, or department and downloaded fiscal year                                                                                              |
+| `school_codes.csv`                                     | High schools, vocational schools, universities, junior colleges, and technical colleges in every downloaded school-code release, with closure dates and successor codes |
+| `excluded_sources.csv`                                 | Downloaded lists that are not converted, with the reason                                                                                                                |
+| `*_terms.csv`                                          | Search terms written by `scripts/build_search_terms.py`                                                                                                                 |
 
-```bash
-make clean-data
-```
+A row whose `name_source` is `presentation_wrapper` is a level added to group departments (such as `本科`), not a faculty named in the source. High-school rows are marked `inferred_from_school_name` or `default_general_course`.
 
-## Scripts
+Files are parsed in parallel and joined in manifest order, so the same input always gives the same bytes. An unknown column heading, an unreadable list title, or a checksum mismatch stops the run.
 
-- `scripts/download_mext_excels.py`: discovers and downloads MEXT higher-education Excel files. The latest fiscal year is chosen per category, current bytes are always downloaded, and SHA-256 hashes are recorded in `manifest.csv`.
-- `scripts/download_mext_school_codes.py`: downloads every part of one MEXT school-code release (`--status confirmed` by default, or `provisional`) and stops when a prefecture, school type, or part is missing or duplicated.
-- `scripts/build_mext_db_csv.py`: parses higher-education Excel files and creates normalized CSV outputs. Columns are read by their headings, so establishment dates and admission quotas are never taken for department names; an unknown heading stops the run.
-- `scripts/build_high_school_db_csv.py`: parses school-code CSV files and creates high-school institution/faculty-shaped outputs.
-- `scripts/build_vocational_school_db_csv.py`: parses school-code CSV files for vocational-school-shaped outputs.
-- `scripts/merge_db_csv_dirs.py`: merges generated CSV directories.
-- `scripts/build_search_terms.py`: creates local search-term CSV outputs from generated CSV files.
-- `scripts/academic_field.py`: deterministic heuristic classification for academic field/track labels.
-- `scripts/test_mext_sources.py`: tests for source discovery, downloads, and parsing.
-- `scripts/mext_common.py`: shared row definitions, school-code CSV parsing (CP932 and UTF-8 formats), text normalization, and public ID generation.
+## Source Layout
+
+- `cli/src/excel_sources.rs`, `school_code_sources.rs`, `http.rs`: discovery, download, and completeness checks
+- `cli/src/workbook.rs`: higher-education Excel lists. Columns are read by their headings, so establishment dates and admission quotas are never taken for department names.
+- `cli/src/school_codes.rs`: school-code CSV files in the CP932 and UTF-8 formats
+- `cli/src/academic_field.rs`: keyword rules for academic field and track
+- `cli/src/model.rs`, `history.rs`: CSV columns, public IDs, and yearly rows
+- `scripts/build_search_terms.py`: readings and romanization
 
 ## Processing Content
 
@@ -87,9 +93,9 @@ The pipeline performs these transformations:
 - generates reading and romanization search terms with `pykakasi`
 - builds prefecture indexes for search filtering
 
-The scripts process only the latest fiscal year and do not follow renames. A generated `public_id` therefore changes when a name it is derived from changes, and can differ from the `publicId` of the sDB API, which keeps IDs across renames and also serves past fiscal years.
+The tool does not follow renames. A generated `public_id` therefore changes when a name it is derived from changes. The sDB service uses this tool for everything up to the CSV files, then maps the rows to permanent IDs and loads them into its database outside this repository, so its `publicId` can differ from the generated one. `school_codes.csv` is the official evidence for following an institution across renames.
 
-High-school department data has a source limitation: the MEXT school-code CSV contains school names and addresses, but not school-specific department offerings. The script therefore uses MEXT department classification materials as a catalog and defaults or heuristically infers faculty-like labels from school names. This is processed data, not proof of school-specific department offerings.
+High-school department data has a source limitation: the MEXT school-code CSV contains school names and addresses, but not school-specific department offerings. The tool therefore uses MEXT department classification materials as a catalog and defaults or heuristically infers faculty-like labels from school names. This is processed data, not proof of school-specific department offerings.
 
 ## Attribution
 

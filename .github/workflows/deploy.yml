@@ -21,6 +21,23 @@ env:
   VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
 
 jobs:
+  data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c
+        with:
+          toolchain: 1.100.1
+          components: rustfmt, clippy
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - run: make check-cli check-terms PYTHON=python
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -48,7 +65,7 @@ jobs:
           retention-days: 1
 
   deploy:
-    needs: build
+    needs: [data, build]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     environment: production
     concurrency: production
